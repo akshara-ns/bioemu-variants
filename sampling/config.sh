@@ -21,8 +21,13 @@ export XLA_PYTHON_CLIENT_PREALLOCATE=false
 export JAX_COMPILATION_CACHE_DIR="${BIOEMU_ROOT}/cache/jax"
 
 activate_bioemu() {
+    # conda's activation scripts read unset variables, so lift `set -u` around them.
+    local had_u=0
+    [[ $- == *u* ]] && had_u=1
+    set +u
     module load anaconda3/2024.10-1
     # shellcheck disable=SC1091
     source "$(conda info --base)/etc/profile.d/conda.sh"
     conda activate "${BIOEMU_ENV}"
+    if (( had_u )); then set -u; fi
 }

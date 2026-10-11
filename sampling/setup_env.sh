@@ -20,12 +20,14 @@ if [ -e "${HOME}/.cache/colabfold" ] && [ ! -L "${HOME}/.cache/colabfold" ]; the
 fi
 ln -sfn "${COLABFOLD_PARAMS_DIR}" "${HOME}/.cache/colabfold"
 
+set +u  # conda's activation scripts read unset variables
 module load anaconda3/2024.10-1
 source "$(conda info --base)/etc/profile.d/conda.sh"
 if [ ! -d "${BIOEMU_ENV}" ]; then
     conda create -y --prefix "${BIOEMU_ENV}" python=3.11
 fi
 conda activate "${BIOEMU_ENV}"
+set -u
 
 pip install --upgrade pip
 # Install torch from the CUDA 12.6 index first: those wheels still ship sm_70
