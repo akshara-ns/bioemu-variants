@@ -1,0 +1,7 @@
+# Proposal and work-plan PDFs stay local
+*.pdf
+.DS_Store
+__pycache__/
+*.pyc
+sampling/logs/*
+!sampling/logs/.keep
