@@ -67,6 +67,27 @@ def environment_info() -> dict:
     return info
 
 
+_PARTIAL_CACHE = ("No data left in file", "cannot reshape array", "Failed to interpret file",
+                  "EOFError", "BadZipFile")
+
+
+def retry_on_partial_cache(fn, *args, wait: int = 60, **kwargs):
+    """Run fn once more if it hit a cache file another job was still writing.
+
+    bioemu writes its SO3 tables and embedding .npy files straight to their final
+    paths with no lock, so concurrent jobs can read a half-written file. Both writers
+    produce identical bytes, so waiting and reloading is enough.
+    """
+    try:
+        return fn(*args, **kwargs)
+    except Exception as e:
+        if not any(m in f"{type(e).__name__}: {e!r}" for m in _PARTIAL_CACHE):
+            raise
+        print(f"Partial cache file ({type(e).__name__}); retrying in {wait}s", flush=True)
+        time.sleep(wait)
+        return fn(*args, **kwargs)
+
+
 def physical_mask(traj) -> np.ndarray:
     """Boolean mask of frames that bioemu's own filter would keep (public API only)."""
     from bioemu.convert_chemgraph import filter_unphysical_traj
@@ -116,15 +137,17 @@ def run_one(row: dict, args, env_info: dict) -> str:
             raise FileNotFoundError(f"No MSA at {a3m}; run prefetch_msas.py on a login node")
 
         t = time.perf_counter()
-        get_colabfold_embeds(seq, str(args.embeds_cache), msa_file=str(a3m) if a3m.exists() else None)
+        retry_on_partial_cache(get_colabfold_embeds, seq, str(args.embeds_cache),
+                               msa_file=str(a3m) if a3m.exists() else None)
         status["embed_seconds"] = round(time.perf_counter() - t, 2)
 
         torch.cuda.reset_peak_memory_stats()
         t = time.perf_counter()
-        sample(sequence=seq, num_samples=n, output_dir=str(out),
-               batch_size_100=args.batch_size_100, model_name=args.model_name,
-               cache_embeds_dir=str(args.embeds_cache), cache_so3_dir=str(args.so3_cache),
-               filter_samples=False, base_seed=row["base_seed"])
+        retry_on_partial_cache(
+            sample, sequence=seq, num_samples=n, output_dir=str(out),
+            batch_size_100=args.batch_size_100, model_name=args.model_name,
+            cache_embeds_dir=str(args.embeds_cache), cache_so3_dir=str(args.so3_cache),
+            filter_samples=False, base_seed=row["base_seed"])
         status["sample_seconds"] = round(time.perf_counter() - t, 2)
         status["peak_torch_mem_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 3)
 
@@ -169,7 +192,8 @@ def main() -> None:
                     help="cache is keyed by sequence only: use a separate dir per MSA condition")
     ap.add_argument("--so3-cache", type=Path,
                     default=Path(os.environ.get("BIOEMU_SO3_CACHE", ROOT / "cache/so3")))
-    ap.add_argument("--batch-size-100", type=int, default=10)
+    ap.add_argument("--batch-size-100", type=int, default=50,
+                    help="50 measured fastest per GB on V100-32GB (smoke test 2026-10-11)")
     ap.add_argument("--model-name", default="bioemu-v1.1")
     ap.add_argument("--require-msa", action="store_true",
                     help="fail instead of querying the MSA server when no .a3m exists")

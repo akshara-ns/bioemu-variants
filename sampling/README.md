@@ -83,7 +83,7 @@ metrics be tested against a WT-vs-WT null as well as WT-vs-mutant.
 ```bash
 python make_variants.py proteins.csv -o variants/phase0.csv --wt-repeats 5 --num-samples 1000
 python prefetch_msas.py variants/phase0.csv
-bash submit.sh variants/phase0.csv 5 --batch-size-100 <from step 3>
+bash submit.sh variants/phase0.csv 5
 ```
 
 **6. MSA-reuse test** (on Phase 0 mutants):
@@ -131,8 +131,32 @@ bash project/sampling/backup_pull.sh
   all of them on long or disordered chains, leaving variants with unequal sample budgets.
   Every frame is kept, and the filter result is stored in `physical_mask.npy` so analysis
   applies it explicitly. `manifest.py` warns when fewer than half the frames pass.
-- **`batch_size_100` is a tuned parameter, not the default 10.** Batch size is
-  `int(batch_size_100 * (100/L)^2)`, so at L≈150 the default gives batches of 4.
+- **`batch_size_100` defaults to 50, not bioemu's 10.** Batch size is
+  `int(batch_size_100 * (100/L)^2)`, so at L≈150 bioemu's default gives batches of 4.
+  See the measured costs below.
+- **Retry on half-written cache files.** bioemu writes its SO3 tables and embedding
+  files straight to their final paths with no lock. Two jobs starting together can
+  read a file the other is still writing (`EOFError: No data left in file`). That
+  happened once in the first smoke run. Such errors are retried once after 60 s.
+
+## Measured cost (smoke test, 2026-10-11)
+
+V100-SXM2-32GB, driver 580.178.04, bioemu 1.4.1. Minutes per 1,000 samples, from a fit of
+four proteins (L = 10, 56, 110, 164) at 200 samples each:
+
+| `batch_size_100` | L = 100 | L = 150 | L = 200 | Peak torch memory |
+|---|---|---|---|---|
+| 10 (bioemu default) | 10.3 | 20.0 | 32.2 | 0.8 GB |
+| **50 (our default)** | **9.0** | **14.8** | **21.1** | 3.6 GB |
+| 100 | 8.9 | 14.5 | 20.6 | 6.6 GB |
+
+- **Peak GPU memory** for the whole job, including JAX, was 15.5 GB (nvidia-smi). V100-32GB
+  is comfortable; V100-16GB would be tight.
+- **Embeddings** cost about 9 s per new sequence, which is negligible.
+- **Fixed overhead:** the fit is from 200-sample runs, so per-run overhead inflates the
+  per-1,000 rate. Real 1,000-sample runs should be slightly cheaper.
+- **Versus A100:** about 2.2× slower than bioemu's published A100 figure (4 min at L = 100),
+  at half the SU cost of an H100.
 - **MSAs are fetched ahead of time** on the login node. GPU jobs need no network
   access, and the exact alignment behind every embedding is kept.
 - **Seeds are derived from `variant_id`**, so reruns reproduce and WT repeats differ.
