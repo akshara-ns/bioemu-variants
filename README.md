@@ -1,12 +1,26 @@
-# Do BioEmu Ensembles Add Signal Beyond Sequence Models?
+# BioEmu Variant Effects
 
-Course project, GenAI in Biomedicine (CMU, Fall 2026).
-Akshara Nadayanur Sathis Kanna, Anjana Ramachandran, En Zheng.
+Do BioEmu structural ensembles add information beyond sequence models such as
+AlphaMissense and ESM-1v when interpreting missense variants?
+
+*GenAI in Biomedicine, Carnegie Mellon University, Fall 2026*
+
+## Team
+
+| Name | Role |
+|---|---|
+| Akshara Nadayanur Sathis Kanna | Sampling and diagnostics |
+| Anjana Ramachandran | Data and sequence baselines |
+| En Zheng | Ensemble features and mechanism |
+
+## Repository
 
 | Folder | Owner | Contents |
 |---|---|---|
-| [`sampling/`](sampling/README.md) | Member 1 | BioEmu installation, sampling pipeline, cost measurements, MSA-reuse test |
+| [`sampling/`](sampling/README.md) | Akshara | BioEmu setup on Bridges-2, sampling pipeline, cost measurements, MSA-reuse test |
 
-Bridges-2 checkout: `/ocean/projects/cis260266p/nadayanu/bioemu/code`.
-Ensembles are not in git. They live under `$BIOEMU_ROOT/ensembles` on Bridges-2
-(see `sampling/README.md` for the folder layout and `manifest.csv`).
+## Data
+
+Ensembles are not stored in git. They live on Bridges-2 in
+`/ocean/projects/cis260266p/nadayanu/bioemu/ensembles/`, one folder per variant, with a
+`manifest.csv` listing what has finished.

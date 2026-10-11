@@ -1,4 +1,6 @@
-# BioEmu sampling
+# BioEmu Sampling
+
+**Owner:** Akshara
 
 Generates the project's BioEmu ensembles on Bridges-2 (bioemu 1.4.1). Paths and the
 SLURM account are set in `config.sh`.
