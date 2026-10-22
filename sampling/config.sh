@@ -1,6 +1,10 @@
 # Shared settings for the BioEmu sampling pipeline on Bridges-2.
 # Source this from every script:  source "$(dirname "$0")/config.sh"
 
+# New files are group-readable (not writable), so teammates can read ensembles
+# as they are produced, not only those that existed when permissions were set.
+umask 0027
+
 export PSC_ACCOUNT="${PSC_ACCOUNT:-cis260266p}"
 export BIOEMU_ROOT="${BIOEMU_ROOT:-/ocean/projects/${PSC_ACCOUNT}/nadayanu/bioemu}"
 export BIOEMU_ENV="${BIOEMU_ENV:-${BIOEMU_ROOT}/env}"
