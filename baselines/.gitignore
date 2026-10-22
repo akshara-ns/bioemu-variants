@@ -3,3 +3,5 @@ data/
 __pycache__/
 *.pyc
 variants/*_candidates.csv
+outputs/*_dummy.csv
+esm1v.log
