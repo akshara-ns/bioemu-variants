@@ -14,19 +14,35 @@ import csv
 import hashlib
 import os
 import re
+import sys
 from pathlib import Path
 
-ROOT = Path(os.environ.get("BIOEMU_ROOT", "bioemu_root"))
 CSV_FIELDS = ["variant_id", "sequence", "num_samples", "base_seed"]
 _MUT = re.compile(r"^([A-Z])(\d+)([A-Z])$")
+
+
+def data_root() -> Path:
+    """$BIOEMU_ROOT, set by config.sh. Fails loudly rather than writing data to the cwd."""
+    root = os.environ.get("BIOEMU_ROOT")
+    if not root:
+        sys.exit("BIOEMU_ROOT is not set. Run `source config.sh` in the sampling/ folder first.")
+    return Path(root)
+
+
+def __getattr__(name: str):
+    # `from common import ROOT` resolves here, so scripts that never touch the data
+    # (e.g. make_variants.py) still run without config.sh.
+    if name == "ROOT":
+        return data_root()
+    raise AttributeError(name)
 
 
 def seq_hash(seq: str) -> str:
     return hashlib.sha256(seq.encode()).hexdigest()
 
 
-def msa_path(seq: str, root: Path = ROOT) -> Path:
-    return root / "msas" / f"{seq_hash(seq)}.a3m"
+def msa_path(seq: str, root: Path | None = None) -> Path:
+    return (root or data_root()) / "msas" / f"{seq_hash(seq)}.a3m"
 
 
 def default_seed(variant_id: str) -> int:
