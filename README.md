@@ -18,6 +18,7 @@ AlphaMissense and ESM-1v when interpreting missense variants?
 | Folder | Owner | Contents |
 |---|---|---|
 | [`sampling/`](sampling/README.md) | Akshara | BioEmu setup on Bridges-2, sampling pipeline, cost measurements, MSA-reuse test |
+| [`baselines/`](baselines/README.md) | Anjana | Variant curation, contamination audit, protein-level splits, AlphaMissense/ESM-1v baselines, gate stats, evaluation |
 
 ## Data
 
