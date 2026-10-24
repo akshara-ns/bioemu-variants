@@ -6,7 +6,7 @@ Turns sampled ensembles into the two distances the Phase 0 gate reads.
 
 ```bash
 # 0. once, before anything else
-pip install mdtraj
+pip install -r requirements.txt
 
 # 1. verify the metrics behave, needs no BioEmu output at all
 python validate_metrics.py
@@ -149,3 +149,72 @@ n=300 frames: about 70 s on a login node, single core. Cost grows with frame
 count and with the square of chain length, so the full run at n=1000 is
 roughly 15 to 25 minutes. CPU only, no GPU needed. If it becomes a bottleneck,
 `ProteinProjector(stride=2)` halves the CA atoms used for the projection.
+
+---
+
+# Track A: ensemble features
+
+Runs after the gate passes. Turns ensembles into the interpretable quantities
+a mechanism claim is made from.
+
+| File | Purpose |
+| --- | --- |
+| `ensemble_features.py` | Feature library: native contacts, local unfolding, site burial, state populations |
+| `validate_features.py` | Validation on synthetic ensembles whose mechanism is known by construction |
+| `static_baseline.py` | Residue-environment labels and the static-structure baseline |
+| `fix_numbering.py` | Diagnoses variant-table vs structure numbering disagreements |
+
+## The features
+
+All are defined from wild type and applied unchanged to mutants, the same
+invariant the distance metrics use.
+
+- **`q_mean`, `delta_q`** — fraction of the wild-type contact map retained.
+  How folded the ensemble is overall.
+- **`seg_<name>_dq`, `seg_<name>_dunf`** — the same per secondary-structure
+  element, as a mean and as the fraction of frames where that element has
+  come apart. Segment names come from the crystal structure's DSSP, so they
+  mean the same thing for every variant of a protein.
+- **`worst_segment`** — the element a mechanism claim would cite, with
+  `worst_segment_criterion` recording whether it was chosen on the threshold
+  measure or the graded one. Empty when nothing clears the wild-type noise.
+- **`site_contacts_mean`, `site_delta_contacts`, `site_open_frac`** — burial
+  of the mutated residue across the ensemble. A pocket-opening proxy that
+  needs no pocket detection.
+- **`state<i>_delta`, `state_shift_jsd`** — populations of mixture components
+  fitted once on pooled wild-type frames, so "state 2 grew" is comparable
+  across variants.
+
+## What validation found
+
+`python validate_features.py` destabilizes one known segment and checks the
+features point at it. Two bugs surfaced and are fixed:
+
+**A perfectly rigid segment could never be named.** A segment that is fully
+native in every wild-type frame has a repeat spread of exactly zero. The
+significance gate read that as "no noise estimate, not significant" and
+excluded the segment permanently — exactly backwards, since a segment that
+never varies in wild type is where a mutation's effect is least ambiguous.
+The spread is now floored at the sampling resolution, `1/n_frames`.
+
+**Ranking and gating must use the same scale.** Admitting segments on a
+noise-normalized z and then ranking them by raw effect size let a naturally
+rigid segment with a trivial shift outrank the segment that actually moved.
+Both now use z.
+
+Current behaviour: the perturbed segment is correctly identified from a
+displacement amplitude of 0.10 upward, its unfolding rises monotonically with
+amplitude, and an unperturbed mutant yields no claim at all — `worst_segment`
+is empty rather than naming whichever segment happened to wobble.
+
+That last property is the important one. Without the noise gate the feature
+named a segment every time, including when nothing had been done to the
+protein.
+
+## Note on the segment noise gate
+
+`SEG_NULL_SIGMA = 2.0` is the number of wild-type repeat sigmas a segment
+must exceed before it is named. With five repeats the sigma estimate is itself
+noisy, which is why the floor matters. If the real ensembles turn out to have
+much larger between-repeat spread than the synthetic ones, revisit this
+threshold rather than reading sub-threshold segments as real.
