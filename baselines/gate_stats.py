@@ -2,10 +2,11 @@
 gate_stats.py -- The Phase 0 gate. On a PRE-REGISTERED rule, decides whether BioEmu reacts to
 point mutations above its own sampling noise.
 
-Inputs: variants/phase0_variants_audited.csv (ddg_exp, seen_protein) + an M3 distance table
-        (variant_id, js_divergence, wasserstein_tica, null_mean, null_sd).
+Inputs: variants/phase0_variants_audited.csv (seen_protein) merged with En's distance table
+        (variant_id, js_divergence, js_null_mean, js_null_sd, wasserstein_tica,
+         wass_null_mean, wass_null_sd, ddg_exp, protein_id).
 
-Per mutant we normalise its WT->mutant distance by that protein's WT-WT noise floor:
+Per mutant we normalise its WT->mutant distance by that protein's WT-WT noise floor (per metric):
     z = (distance - null_mean) / null_sd
 Then, per distance metric and on all / unseen / seen subsets:
   1. EFFECT SIZE: mean(z) with bootstrap CI (how many noise-floor SDs mutants sit above WT-WT).
@@ -20,8 +21,12 @@ import numpy as np
 import pandas as pd
 from scipy.stats import spearmanr
 
-VARS = "variants/phase0_variants_audited.csv"
-METRICS = ["js_divergence", "wasserstein_tica"]
+AUDIT = "variants/phase0_variants_audited.csv"
+# each metric carries its own WT-WT noise floor (different scales)
+METRIC_NULLS = {
+    "js_divergence": ("js_null_mean", "js_null_sd"),
+    "wasserstein_tica": ("wass_null_mean", "wass_null_sd"),
+}
 RHO_THRESHOLD = 0.30
 N_BOOT = 10000
 
@@ -44,7 +49,8 @@ def boot_spearman_ci(x, y, n=N_BOOT, seed=0):
 
 
 def report(df, metric, label):
-    z = (df[metric] - df["null_mean"]) / df["null_sd"]
+    nm, nsd = METRIC_NULLS[metric]
+    z = (df[metric] - df[nm]) / df[nsd]
     eff, eff_ci = z.mean(), boot_mean_ci(z)
     rho = spearmanr(df[metric], df["ddg_exp"].abs()).statistic
     rho_ci = boot_spearman_ci(df[metric], df["ddg_exp"].abs())
@@ -58,15 +64,18 @@ def report(df, metric, label):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("distances")
+    ap.add_argument("distances", help="En's phase0_distances.csv")
     args = ap.parse_args()
 
-    df = pd.read_csv(VARS).merge(pd.read_csv(args.distances), on="variant_id")
-    print(f"merged {len(df)} mutants\n")
-    subsets = {"all": df, "unseen": df[~df["seen_protein"]], "seen": df[df["seen_protein"]]}
+    dist = pd.read_csv(args.distances)
+    seen = pd.read_csv(AUDIT)[["variant_id", "seen_protein"]]
+    df = dist.merge(seen, on="variant_id")
+    print(f"merged {len(df)} mutants ({int(df['seen_protein'].sum())} seen, "
+          f"{int((~df['seen_protein']).sum())} unseen)\n")
 
-    primary = {}
-    for metric in METRICS:
+    subsets = {"all": df, "unseen": df[~df["seen_protein"]], "seen": df[df["seen_protein"]]}
+    primary = (False, 0.0)
+    for metric in METRIC_NULLS:
         print(f"=== {metric} ===")
         for label, sub in subsets.items():
             if len(sub) >= 5:
