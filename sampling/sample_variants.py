@@ -113,6 +113,13 @@ def run_one(row: dict, args, env_info: dict) -> str:
     vid, seq, n = row["variant_id"], row["sequence"], row["num_samples"]
     out = args.out / vid
     if (out / "done.flag").exists():
+        # A finished folder can come from an earlier, smaller run under the same id
+        # (e.g. the 300-sample pilot); skipping it would mix sample budgets silently.
+        prev = json.loads((out / "status.json").read_text()) if (out / "status.json").exists() else {}
+        if prev.get("n_frames", 0) < n:
+            print(f"{vid}: existing ensemble has {prev.get('n_frames', 0)} samples, {n} requested. "
+                  f"Move {out} aside to resample it.", flush=True)
+            return "failed"
         return "skipped"
     out.mkdir(parents=True, exist_ok=True)
 

@@ -36,8 +36,11 @@ def scan(ens_dir: Path, csv_path: str | None) -> list[dict]:
                         "samples": st.get("n_frames"), "path": str(d)}
     if csv_path:
         for r in read_variants(csv_path):
-            rows.setdefault(r["variant_id"], {"variant_id": r["variant_id"], "status": "pending",
-                                              "length": len(r["sequence"])})
+            row = rows.setdefault(r["variant_id"], {"variant_id": r["variant_id"], "status": "pending",
+                                                    "length": len(r["sequence"])})
+            if row["status"] == "done" and (row.get("samples") or 0) < r["num_samples"]:
+                row["status"] = "too_few_samples"
+                row["error"] = f"{row.get('samples')} samples, {r['num_samples']} requested"
     return list(rows.values())
 
 
@@ -80,8 +83,8 @@ def main() -> None:
         counts[r["status"]] += 1
     print("status:", dict(counts))
     for r in rows:
-        if r["status"] == "failed":
-            print(f"  FAILED {r['variant_id']}: {r.get('error')}")
+        if r["status"] in ("failed", "too_few_samples"):
+            print(f"  {r['status'].upper()} {r['variant_id']}: {r.get('error')}")
         if r["status"] == "done" and r.get("n_physical") is not None and r["n_physical"] < 0.5 * r["samples"]:
             print(f"  WARN {r['variant_id']}: only {r['n_physical']}/{r['samples']} frames pass bioemu's filter")
 
