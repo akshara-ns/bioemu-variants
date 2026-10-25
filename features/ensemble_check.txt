@@ -1,0 +1,55 @@
+loaded 85 of 85 ensemble folders
+
+======================================================================
+WILD-TYPE REPEAT INDEPENDENCE
+======================================================================
+
+  BARNASE_1A2P  (5 repeats)
+    BARNASE_1A2P_WT_r1           n= 1000  Rg=1.3568+-0.0145  physical=0.993
+    BARNASE_1A2P_WT_r2           n= 1000  Rg=1.3566+-0.0166  physical=0.994
+    BARNASE_1A2P_WT_r3           n= 1000  Rg=1.3551+-0.0146  physical=0.991
+    BARNASE_1A2P_WT_r4           n= 1000  Rg=1.3562+-0.0163  physical=0.985
+    BARNASE_1A2P_WT_r5           n= 1000  Rg=1.3565+-0.0237  physical=0.985
+    between-repeat Rg spread: 6.753e-04
+    OK: all repeats differ
+
+  CSPB_1CSP  (5 repeats)
+    CSPB_1CSP_WT_r1              n= 1000  Rg=1.0648+-0.0490  physical=0.995
+    CSPB_1CSP_WT_r2              n= 1000  Rg=1.0635+-0.0245  physical=0.996
+    CSPB_1CSP_WT_r3              n= 1000  Rg=1.0664+-0.0573  physical=0.993
+    CSPB_1CSP_WT_r4              n= 1000  Rg=1.0637+-0.0294  physical=0.999
+    CSPB_1CSP_WT_r5              n= 1000  Rg=1.0680+-0.0535  physical=0.989
+    between-repeat Rg spread: 1.906e-03
+    OK: all repeats differ
+
+  GB1_1PGA  (5 repeats)
+    GB1_1PGA_WT_r1               n= 1000  Rg=1.0508+-0.1018  physical=0.961
+    GB1_1PGA_WT_r2               n= 1000  Rg=1.0495+-0.0977  physical=0.957
+    GB1_1PGA_WT_r3               n= 1000  Rg=1.0525+-0.1077  physical=0.961
+    GB1_1PGA_WT_r4               n= 1000  Rg=1.0487+-0.0978  physical=0.971
+    GB1_1PGA_WT_r5               n= 1000  Rg=1.0514+-0.1097  physical=0.965
+    between-repeat Rg spread: 1.504e-03
+    OK: all repeats differ
+
+  RNT1_1RN1  (5 repeats)
+    RNT1_1RN1_WT_r1              n= 1000  Rg=1.2597+-0.0356  physical=0.960
+    RNT1_1RN1_WT_r2              n= 1000  Rg=1.2596+-0.0315  physical=0.961
+    RNT1_1RN1_WT_r3              n= 1000  Rg=1.2589+-0.0285  physical=0.971
+    RNT1_1RN1_WT_r4              n= 1000  Rg=1.2587+-0.0259  physical=0.979
+    RNT1_1RN1_WT_r5              n= 1000  Rg=1.2634+-0.1060  physical=0.965
+    between-repeat Rg spread: 1.925e-03
+    OK: all repeats differ
+
+  T4L_2LZM  (5 repeats)
+    T4L_2LZM_WT_r1               n= 1000  Rg=1.6258+-0.0372  physical=0.993
+    T4L_2LZM_WT_r2               n= 1000  Rg=1.6259+-0.0366  physical=0.994
+    T4L_2LZM_WT_r3               n= 1000  Rg=1.6251+-0.0470  physical=0.993
+    T4L_2LZM_WT_r4               n= 1000  Rg=1.6260+-0.0362  physical=0.996
+    T4L_2LZM_WT_r5               n= 1000  Rg=1.6223+-0.0325  physical=0.993
+    between-repeat Rg spread: 1.564e-03
+    OK: all repeats differ
+
+======================================================================
+ISSUES
+======================================================================
+  none

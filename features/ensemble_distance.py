@@ -51,6 +51,7 @@ JSD_SMOOTH = 1e-9       # additive smoothing so empty bins do not break the log
 N_COMPONENTS = 4        # retained components of the shared subspace
 N_SLICES = 200          # random projections for the sliced Wasserstein estimate
 SUBSAMPLE_SEED = 0      # deterministic subsampling
+FIT_MAX_FRAMES = 2000   # frames used to fit the shared subspace
 
 __all__ = [
     "Ensemble",
@@ -59,6 +60,7 @@ __all__ = [
     "jsd_cv",
     "wass_tica",
     "physical_fraction",
+    "prepare_ensemble",
     "pair_distances",
 ]
 
@@ -166,17 +168,23 @@ def _radius_of_gyration(xyz: np.ndarray) -> np.ndarray:
 
 
 def _kabsch_rmsd(xyz: np.ndarray, ref: np.ndarray) -> np.ndarray:
-    """RMSD to a reference after optimal superposition, one value per frame."""
+    """
+    RMSD to a reference after optimal superposition, one value per frame.
+
+    Batched: the 3x3 SVDs for every frame are done in one call. A Python loop
+    here costs minutes per ensemble at 1000 frames, and this function is on
+    the hot path.
+    """
     ref_c = ref - ref.mean(axis=0, keepdims=True)
-    out = np.empty(xyz.shape[0])
-    for i, frame in enumerate(xyz):
-        f_c = frame - frame.mean(axis=0, keepdims=True)
-        cov = f_c.T @ ref_c
-        u, _, vt = np.linalg.svd(cov)
-        d = np.sign(np.linalg.det(u @ vt))
-        rot = u @ np.diag([1.0, 1.0, d]) @ vt
-        out[i] = np.sqrt(((f_c @ rot - ref_c) ** 2).sum(axis=1).mean())
-    return out
+    f_c = xyz - xyz.mean(axis=1, keepdims=True)
+    cov = np.einsum("fij,ik->fjk", f_c, ref_c)
+    u, _, vt = np.linalg.svd(cov)
+    d = np.sign(np.linalg.det(np.einsum("fij,fjk->fik", u, vt)))
+    eye = np.broadcast_to(np.eye(3), (len(d), 3, 3)).copy()
+    eye[:, 2, 2] = d
+    rot = np.einsum("fij,fjk,fkl->fil", u, eye, vt)
+    aligned = np.einsum("fij,fjk->fik", f_c, rot)
+    return np.sqrt(((aligned - ref_c) ** 2).sum(axis=2).mean(axis=1))
 
 
 def collective_variables(ens: Ensemble, reference: np.ndarray) -> np.ndarray:
@@ -191,7 +199,10 @@ def pairwise_ca_distances(ens: Ensemble, stride: int = 1) -> np.ndarray:
     invariant, so no alignment is needed and no alignment artifacts enter.
     """
     ca = ens.xyz[:, ens.ca_indices[::stride], :]
-    return np.stack([pdist(frame) for frame in ca])
+    n = ca.shape[1]
+    iu = np.triu_indices(n, k=1)
+    d = np.linalg.norm(ca[:, :, None, :] - ca[:, None, :, :], axis=-1)
+    return d[:, iu[0], iu[1]]
 
 
 # --------------------------------------------------------------------------
@@ -228,10 +239,31 @@ class ProteinProjector:
         self.mean_ = feats.mean(axis=0)
         self.scale_ = feats.std(axis=0)
         self.scale_[self.scale_ < 1e-12] = 1.0
+
+        # Fit on at most FIT_MAX_FRAMES frames. A full SVD of a
+        # 5000 x 13366 matrix (T4L) takes minutes and the leading directions
+        # are already determined by a fraction of the frames; the cap keeps
+        # the fit deterministic and fast.
         z = (feats - self.mean_) / self.scale_
-        # economy SVD; rows of components_ are the retained directions
-        _, _, vt = np.linalg.svd(z, full_matrices=False)
-        self.components_ = vt[: self.n_components]
+        if z.shape[0] > FIT_MAX_FRAMES:
+            rng = np.random.default_rng(0)
+            idx = np.sort(rng.choice(z.shape[0], FIT_MAX_FRAMES, replace=False))
+            z = z[idx]
+
+        # Eigen-decomposition of the (n_pairs x n_pairs) covariance is wrong
+        # here when n_pairs >> n_frames; use the Gram matrix instead, whose
+        # size is n_frames x n_frames, and map its eigenvectors back.
+        if z.shape[1] > z.shape[0]:
+            gram = z @ z.T
+            w, v = np.linalg.eigh(gram)
+            order = np.argsort(w)[::-1][: self.n_components]
+            comp = (z.T @ v[:, order]).T
+            norms = np.linalg.norm(comp, axis=1, keepdims=True)
+            norms[norms < 1e-12] = 1.0
+            self.components_ = comp / norms
+        else:
+            _, _, vt = np.linalg.svd(z, full_matrices=False)
+            self.components_ = vt[: self.n_components]
         first = wt_ensembles[0]
         self.reference_ = first.xyz[0][first.ca_indices]
         return self
@@ -345,31 +377,45 @@ def physical_fraction(ens: Ensemble) -> float:
 # pairing
 # --------------------------------------------------------------------------
 
-def pair_distances(
-    ens_a: Ensemble,
-    ens_b: Ensemble,
+def prepare_ensemble(
+    ens: Ensemble,
     projector: ProteinProjector,
     n_frames: int,
     seed: int = SUBSAMPLE_SEED,
     apply_mask: bool = False,
 ) -> dict:
     """
-    Both distances for one ensemble pair, at a fixed equal sample size.
-    Returns a dict ready to become one row of the long-format table.
+    Do the per-ensemble work once: subsample, project, and compute collective
+    variables. The result is passed to pair_distances for every pair this
+    ensemble takes part in.
+
+    This exists for a reason that cost a wasted cluster run: each ensemble
+    takes part in many pairs (every mutant is compared against every wild-type
+    repeat), and recomputing its projection and RMSD inside the pair loop
+    repeats the most expensive step hundreds of times per protein.
     """
-    a = ens_a.filtered(apply_mask).subsample(n_frames, seed)
-    b = ens_b.filtered(apply_mask).subsample(n_frames, seed + 1)
-
-    cv_a = collective_variables(a, projector.reference_)
-    cv_b = collective_variables(b, projector.reference_)
-
+    e = ens.filtered(apply_mask).subsample(n_frames, seed)
     return {
-        "id_a": ens_a.variant_id,
-        "id_b": ens_b.variant_id,
+        "variant_id": ens.variant_id,
+        "cv": collective_variables(e, projector.reference_),
+        "proj": projector.transform(e),
         "n_frames": n_frames,
         "masked": apply_mask,
-        "jsd_cv": jsd_cv(cv_a, cv_b),
-        "wass_tica": wass_tica(projector.transform(a), projector.transform(b)),
+    }
+
+
+def pair_distances(prep_a: dict, prep_b: dict) -> dict:
+    """
+    Both distances for one pair of prepared ensembles. Pure arithmetic on
+    cached arrays; all the heavy lifting happened in prepare_ensemble.
+    """
+    return {
+        "id_a": prep_a["variant_id"],
+        "id_b": prep_b["variant_id"],
+        "n_frames": prep_a["n_frames"],
+        "masked": prep_a["masked"],
+        "jsd_cv": jsd_cv(prep_a["cv"], prep_b["cv"]),
+        "wass_tica": wass_tica(prep_a["proj"], prep_b["proj"]),
     }
 
 

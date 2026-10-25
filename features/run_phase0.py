@@ -44,6 +44,7 @@ from ensemble_distance import (
     load_ensemble,
     pair_distances,
     physical_fraction,
+    prepare_ensemble,
 )
 
 WT_TOKEN = "_WT_r"
@@ -167,16 +168,26 @@ def main() -> int:
             print(f"SKIP {protein}: only {n_frames} usable frames", file=sys.stderr)
             continue
 
+        print(f"  {protein}: fitting subspace on {len(wt_ids)} WT repeats "
+              f"(n={n_frames}) ...", file=sys.stderr, flush=True)
         projector = ProteinProjector(n_components=args.components).fit(
             [loaded[v].filtered(args.apply_mask) for v in wt_ids]
         )
 
+        # project and featurize each ensemble ONCE, then reuse across pairs
+        print(f"  {protein}: preparing {len(wt_ids) + len(mut_ids)} ensembles ...",
+              file=sys.stderr, flush=True)
+        prep = {
+            vid: prepare_ensemble(
+                loaded[vid], projector, n_frames, args.seed, args.apply_mask
+            )
+            for vid in wt_ids + mut_ids
+        }
+
         # null: every unordered wild-type pair
         null = {"jsd_cv": [], "wass_tica": []}
         for a, b in itertools.combinations(wt_ids, 2):
-            d = pair_distances(
-                loaded[a], loaded[b], projector, n_frames, args.seed, args.apply_mask
-            )
+            d = pair_distances(prep[a], prep[b])
             for metric in ("jsd_cv", "wass_tica"):
                 null[metric].append(d[metric])
                 long_rows.append(
@@ -200,10 +211,7 @@ def main() -> int:
         for vid in mut_ids:
             per_metric = {"jsd_cv": [], "wass_tica": []}
             for wt in wt_ids:
-                d = pair_distances(
-                    loaded[wt], loaded[vid], projector, n_frames, args.seed,
-                    args.apply_mask,
-                )
+                d = pair_distances(prep[wt], prep[vid])
                 for metric in ("jsd_cv", "wass_tica"):
                     per_metric[metric].append(d[metric])
                     long_rows.append(
@@ -241,9 +249,9 @@ def main() -> int:
                 }
             )
         print(
-            f"  {protein}: {len(wt_ids)} WT repeats, {len(mut_ids)} mutants, "
-            f"n={n_frames}",
-            file=sys.stderr,
+            f"  {protein}: done ({len(wt_ids)} WT, {len(mut_ids)} mutants, "
+            f"n={n_frames})",
+            file=sys.stderr, flush=True,
         )
 
     if not agg_rows:
