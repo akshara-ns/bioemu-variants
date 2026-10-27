@@ -1,0 +1,40 @@
+matched 60 variants across both conditions
+
+============================================================================
+1. MAGNITUDE  (does removing MSA noise shrink the displacement?)
+============================================================================
+  protein           A: own MSA   B: WT MSA     B/A   implied MSA share
+  BARNASE_1A2P          0.0362      0.0264    0.73                47%
+  CSPB_1CSP             0.0519      0.0425    0.82                33%
+  GB1_1PGA              0.0502      0.0475    0.95                11%
+  RNT1_1RN1             0.0333      0.0248    0.75                44%
+  T4L_2LZM              0.0331      0.0209    0.63                60%
+
+============================================================================
+2. LOCALIZATION  (the substitution's own effect should be local)
+============================================================================
+  protein            enrich A   enrich B   change  site_frac A  site_frac B
+  BARNASE_1A2P            2.5        4.5     +2.0        0.117        0.209
+  CSPB_1CSP               2.2        2.6     +0.4        0.160        0.188
+  GB1_1PGA                2.9        3.4     +0.4        0.261        0.300
+  RNT1_1RN1               2.7        4.7     +2.0        0.128        0.226
+  T4L_2LZM                2.8        6.5     +3.7        0.086        0.199
+
+============================================================================
+3. ddG CORRELATION  (the decisive comparison)
+============================================================================
+  protein             rho A    rho B   change
+  BARNASE_1A2P       -0.049   -0.021   +0.028
+  CSPB_1CSP           0.294    0.119   -0.175
+  GB1_1PGA            0.165    0.200   +0.035
+  RNT1_1RN1          -0.084    0.000   +0.084
+  T4L_2LZM            0.217    0.224   +0.007
+
+  pooled A (own MSA)    rho=+0.111  95% CI [-0.179, +0.383]  p=0.456
+
+  pooled B (WT MSA)     rho=+0.105  95% CI [-0.184, +0.378]  p=0.478
+
+  Static-structure baseline on these same variants: abs(rho) 0.30-0.66.
+  That remains the bar either condition has to clear.
+
+wrote ./msa_condition_comparison.csv

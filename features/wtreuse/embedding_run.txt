@@ -1,0 +1,72 @@
+embedding cache: 66 sequences
+  BARNASE_1A2P: wild type identified, L=108
+  CSPB_1CSP: wild type identified, L=67
+  GB1_1PGA: wild type identified, L=56
+  RNT1_1RN1: wild type identified, L=104
+  T4L_2LZM: wild type identified, L=164
+wrote 60 variants -> wtreuse/embedding_perturbation.csv
+
+==========================================================================
+1. HOW MUCH does one substitution move the embedding?
+==========================================================================
+  protein           n            rel_single              rel_pair
+                             mean (min-max)        mean (min-max)
+  BARNASE_1A2P     12     0.0264 (0.0164-0.0374)     0.0194 (0.0107-0.0564)
+  CSPB_1CSP        12     0.0425 (0.0328-0.0616)     0.0207 (0.0094-0.0527)
+  GB1_1PGA         12     0.0475 (0.0325-0.0916)     0.0298 (0.0128-0.0599)
+  RNT1_1RN1        12     0.0248 (0.0142-0.0427)     0.0209 (0.0093-0.0520)
+  T4L_2LZM         12     0.0209 (0.0132-0.0348)     0.0237 (0.0096-0.0470)
+
+  A relative perturbation near 1e-3 means the model's input is
+  effectively unchanged by the substitution.
+
+==========================================================================
+2. WHERE does the change sit?
+==========================================================================
+  protein            site_frac   enrichment   peak offset
+  BARNASE_1A2P           0.209          4.5           0.0
+  CSPB_1CSP              0.188          2.6           0.0
+  GB1_1PGA               0.300          3.4           0.0
+  RNT1_1RN1              0.226          4.7           0.0
+  T4L_2LZM               0.199          6.5           0.0
+
+  enrichment 1.0 = change spread evenly along the chain.
+  Large enrichment and a peak offset near 0 = the change is local to
+  the substitution, which is the expected behaviour.
+
+==========================================================================
+3. DOES THE PERTURBATION TRACK ddG?  (the discriminating result)
+==========================================================================
+  protein           n   rho(single)   rho(pair)   p(single)
+  BARNASE_1A2P     12        -0.021       0.245       0.948
+  CSPB_1CSP        12         0.119      -0.042       0.713
+  GB1_1PGA         12         0.200       0.452       0.534
+  RNT1_1RN1        12         0.000       0.755       1.000
+  T4L_2LZM         12         0.224       0.455       0.484
+
+  embedding perturbation vs ensemble distance:
+  protein           rho(single,wass)  rho(single,js)
+  BARNASE_1A2P                 0.392          -0.098
+  CSPB_1CSP                    0.161           0.161
+  GB1_1PGA                     0.063           0.238
+  RNT1_1RN1                   -0.224          -0.420
+  T4L_2LZM                     0.000          -0.063
+
+  If the embedding perturbation tracks ddG but the ensemble
+  distance does not, the signal arrives and is discarded
+  downstream, which is hypothesis 2. If neither tracks ddG,
+  it never arrived, and hypotheses 2 and 3 are moot.
+
+==========================================================================
+4. Are two different mutants further apart than each is from WT?
+==========================================================================
+  protein            WT-mut mean   mut-mut mean    ratio
+  BARNASE_1A2P            0.0264         0.0366     1.39
+  CSPB_1CSP               0.0425         0.0578     1.36
+  GB1_1PGA                0.0475         0.0680     1.43
+  RNT1_1RN1               0.0248         0.0345     1.39
+  T4L_2LZM                0.0209         0.0298     1.42
+
+  A ratio near 1 means two unrelated substitutions look no more
+  different from each other than either does from wild type: the
+  embedding is not encoding which substitution was made.
