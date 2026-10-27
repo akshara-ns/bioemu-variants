@@ -89,7 +89,8 @@ def _load(cache, seq: str):
     single, pair = cache / f"{h}_single.npy", cache / f"{h}_pair.npy"
     if not (single.exists() and pair.exists()):
         return None
-    return np.load(single), np.load(pair)
+    # bioemu caches embeddings as float16; norms over them overflow (max 65504) unless upcast.
+    return np.load(single).astype(np.float64), np.load(pair).astype(np.float64)
 
 
 def _rel(a: np.ndarray, b: np.ndarray) -> float:
