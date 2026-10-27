@@ -6,8 +6,11 @@ Condition B ("wtreuse"): the mutant's query row is swapped into the WT alignment
     # 1. login node, after prefetch_msas.py has fetched the WT MSAs; also writes
     #    variants/phase0_wtreuse.csv (mutants only)
     python msa_reuse.py prepare variants/phase0.csv
-    # 2. GPU: embed + sample condition B into separate dirs (the embedding cache is keyed
-    #    by sequence only, so sharing a cache dir would silently reuse condition A)
+    # 2a. GPU, minutes: embeddings only, enough for `compare` and for Track B question 1
+    TIME=00:30:00 bash submit.sh variants/phase0_wtreuse.csv 100 --embed-only \
+        --msa-dir $BIOEMU_ROOT/msas_wtreuse --embeds-cache $BIOEMU_ROOT/cache/embeds_wtreuse
+    # 2b. GPU, hours: also sample condition B into separate dirs (the embedding cache is
+    #     keyed by sequence only, so sharing a cache dir would silently reuse condition A)
     bash submit.sh variants/phase0_wtreuse.csv 5 \
         --msa-dir $BIOEMU_ROOT/msas_wtreuse --embeds-cache $BIOEMU_ROOT/cache/embeds_wtreuse \
         --out $BIOEMU_ROOT/ensembles_wtreuse
@@ -25,13 +28,13 @@ from __future__ import annotations
 
 import argparse
 import csv
+import shutil
 import sys
-
 from pathlib import Path
 
 import numpy as np
 
-from common import _MUT, ROOT, msa_path, read_variants, replace_query, write_variants
+from common import _MUT, ROOT, msa_path, read_variants, replace_query, seq_hash, write_variants
 
 
 def mutants(csv_path: str) -> list[tuple[dict, str, int]]:
@@ -63,6 +66,17 @@ def prepare(args) -> None:
         rows.append(r)
     if missing:
         sys.exit(f"No WT MSA for {missing}: add the WT rows to the CSV and run prefetch_msas.py")
+
+    # A WT embedded with its own MSA *is* the WT-alignment condition, so copy it over.
+    # Analyses that look up each protein's wild type in the cache then find it here too.
+    src, dst = ROOT / "cache/embeds", ROOT / "cache/embeds_wtreuse"
+    dst.mkdir(parents=True, exist_ok=True)
+    for wt in {wt for _, wt, _ in mutants(args.csv)}:
+        h = seq_hash(wt)
+        for suffix in ("_single.npy", "_pair.npy", ".fasta"):
+            if (src / f"{h}{suffix}").exists() and not (dst / f"{h}{suffix}").exists():
+                shutil.copy2(src / f"{h}{suffix}", dst / f"{h}{suffix}")
+
     csv_out = Path(args.csv).with_name(Path(args.csv).stem + "_wtreuse.csv")
     write_variants(csv_out, rows)  # mutants only, same seeds as condition A
     print(f"Wrote {len(rows)} WT-alignment MSAs to {out_dir} and the variant list to {csv_out}")

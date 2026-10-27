@@ -104,6 +104,26 @@ def physical_mask(traj) -> np.ndarray:
     return mask
 
 
+def embed_one(row: dict, args) -> str:
+    """Embedding stage only: fills the cache, writes no ensemble folder."""
+    from bioemu.get_embeds import get_colabfold_embeds
+
+    seq = row["sequence"]
+    a3m = args.msa_dir / f"{seq_hash(seq)}.a3m"
+    if not a3m.exists() and args.require_msa:
+        print(f"{row['variant_id']}: no MSA at {a3m}", flush=True)
+        return "failed"
+    try:
+        t = time.perf_counter()
+        retry_on_partial_cache(get_colabfold_embeds, seq, str(args.embeds_cache),
+                               msa_file=str(a3m) if a3m.exists() else None)
+        print(f"{row['variant_id']}: embedded in {time.perf_counter() - t:.1f}s", flush=True)
+        return "embedded"
+    except Exception as e:
+        print(f"{row['variant_id']}: {type(e).__name__}: {e}", flush=True)
+        return "failed"
+
+
 def run_one(row: dict, args, env_info: dict) -> str:
     import mdtraj as md
     import torch
@@ -205,6 +225,8 @@ def main() -> None:
     ap.add_argument("--require-msa", action="store_true",
                     help="fail instead of querying the MSA server when no .a3m exists")
     ap.add_argument("--no-pack", action="store_true", help="keep batch_*.npz files loose")
+    ap.add_argument("--embed-only", action="store_true",
+                    help="compute embeddings into --embeds-cache and stop; no sampling")
     args = ap.parse_args()
 
     rows = read_variants(args.csv)
@@ -219,10 +241,10 @@ def main() -> None:
 
     env_info = environment_info()
     print(json.dumps(env_info, indent=2), flush=True)
-    counts = {"done": 0, "skipped": 0, "failed": 0}
+    counts = {"done": 0, "skipped": 0, "failed": 0, "embedded": 0}
     for row in rows:
         print(f"=== {row['variant_id']} (L={len(row['sequence'])}, n={row['num_samples']})", flush=True)
-        result = run_one(row, args, env_info)
+        result = embed_one(row, args) if args.embed_only else run_one(row, args, env_info)
         counts[result] += 1
         print(f"--- {row['variant_id']}: {result}", flush=True)
     print(counts, flush=True)
