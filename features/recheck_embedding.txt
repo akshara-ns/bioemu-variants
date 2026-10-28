@@ -1,0 +1,35 @@
+60 variants, 18 stabilizing (ddG < 0), 42 destabilizing
+
+============================================================================
+rel_single
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12    -0.049      -0.203        -0.079
+  CSPB_1CSP         12     0.294       0.336         0.321
+  GB1_1PGA          12     0.165      -0.151         0.754
+  RNT1_1RN1         12    -0.084       0.245         0.115
+  T4L_2LZM          12     0.217      -0.007        -0.533
+
+  pooled signed          rho=+0.111  95% CI [-0.179, +0.383]  p=0.456
+  pooled magnitude       rho=+0.047  95% CI [-0.240, +0.327]  p=0.753  <- quote this
+  pooled destabilizing   rho=+0.150  95% CI [-0.140, +0.417]  p=0.310
+
+============================================================================
+rel_pair
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12     0.315       0.266         0.418
+  CSPB_1CSP         12    -0.049      -0.196        -0.429
+  GB1_1PGA          12     0.046       0.480        -0.406
+  RNT1_1RN1         12     0.448       0.552         0.503
+  T4L_2LZM          12     0.063       0.049        -0.017
+
+  pooled signed          rho=+0.172  95% CI [-0.118, +0.435]  p=0.245
+  pooled magnitude       rho=+0.248  95% CI [-0.039, +0.497]  p=0.089  <- quote this
+  pooled destabilizing   rho=+0.019  95% CI [-0.267, +0.301]  p=0.900
+
+The feature is non-negative, so the magnitude test is the
+prespecified one. Report it; keep the signed column only to
+document what changed.
+
+wrote ./correlations_embedding.csv

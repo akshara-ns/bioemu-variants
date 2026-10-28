@@ -1,0 +1,35 @@
+59 variants, 17 stabilizing (ddG < 0), 42 destabilizing
+
+============================================================================
+rsa
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12    -0.615      -0.755        -0.915
+  CSPB_1CSP         12     0.063      -0.162         0.182
+  GB1_1PGA          12    -0.298      -0.151        -0.174
+  RNT1_1RN1         11    -0.658      -0.658        -0.740
+  T4L_2LZM          12    -0.333      -0.616        -0.427
+
+  pooled signed          rho=-0.396  95% CI [-0.623, -0.109]  p=0.008
+  pooled magnitude       rho=-0.509  95% CI [-0.702, -0.247]  p=0.000  <- quote this
+  pooled destabilizing   rho=-0.531  95% CI [-0.717, -0.274]  p=0.000
+
+============================================================================
+n_contacts
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12     0.349       0.487         0.766
+  CSPB_1CSP         12     0.561       0.472         0.837
+  GB1_1PGA          12     0.200       0.479         0.309
+  RNT1_1RN1         11     0.645       0.234         0.598
+  T4L_2LZM          12     0.022       0.419         0.266
+
+  pooled signed          rho=+0.378  95% CI [+0.088, +0.609]  p=0.012
+  pooled magnitude       rho=+0.422  95% CI [+0.139, +0.641]  p=0.004  <- quote this
+  pooled destabilizing   rho=+0.605  95% CI [+0.372, +0.766]  p=0.000
+
+Note: this feature has its own direction, so the signed
+correlation is interpretable here and the magnitude test is
+the secondary reading, not the replacement.
+
+wrote ./correlations_static.csv
