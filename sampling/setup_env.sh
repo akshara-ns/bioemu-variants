@@ -34,7 +34,7 @@ pip install --upgrade pip
 # kernels, so V100s keep working. Then bioemu with its CUDA extra (jax[cuda12]).
 pip install "torch>=2.6,<2.9" --index-url https://download.pytorch.org/whl/cu126
 pip install "bioemu[cuda]==${BIOEMU_VERSION}"
-pip install pandas h5py
+pip install pandas h5py scikit-learn  # scikit-learn: features/ distance code
 
 python - <<'EOF'
 import os, torch, jax, bioemu

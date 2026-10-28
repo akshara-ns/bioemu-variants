@@ -37,6 +37,8 @@ To back up results to your laptop, run `bash backup_pull.sh` there.
 
 **MSA-reuse test:** see the usage notes at the top of `msa_reuse.py`.
 
+**Sample-count convergence** (CPU only): `sbatch slurm/convergence.sbatch`. Details at the top of `convergence.py`.
+
 ## Output
 
 One folder per variant in `$BIOEMU_ROOT/ensembles/<variant_id>/`:
