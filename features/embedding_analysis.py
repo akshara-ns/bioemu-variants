@@ -409,8 +409,14 @@ def report(df: pd.DataFrame, cross: pd.DataFrame | None, phase0: str | None) -> 
 
     if phase0 and os.path.exists(phase0):
         ph = pd.read_csv(phase0)
-        keep = [c for c in ("variant_id", "js_divergence", "wasserstein_tica")
-                if c in ph.columns]
+        # accept either column name: tables written before the rename to
+        # wasserstein_pca still carry wasserstein_tica
+        wass_col = next(
+            (c for c in ("wasserstein_pca", "wasserstein_tica") if c in ph.columns),
+            None,
+        )
+        keep = [c for c in ("variant_id", "js_divergence", wass_col)
+                if c and c in ph.columns]
         m = df.merge(ph[keep], on="variant_id", how="inner")
         if len(m) >= 4:
             print("\n  embedding perturbation vs ensemble distance:")
@@ -418,8 +424,8 @@ def report(df: pd.DataFrame, cross: pd.DataFrame | None, phase0: str | None) -> 
             for p, s in m.groupby("protein_id"):
                 if len(s) < 4:
                     continue
-                rw = spearmanr(s.rel_single, s.wasserstein_tica).statistic \
-                    if "wasserstein_tica" in s else np.nan
+                rw = (spearmanr(s.rel_single, s[wass_col]).statistic
+                      if wass_col and wass_col in s else np.nan)
                 rj = spearmanr(s.rel_single, s.js_divergence).statistic \
                     if "js_divergence" in s else np.nan
                 print(f"  {p:<16}{rw:>18.3f}{rj:>16.3f}")

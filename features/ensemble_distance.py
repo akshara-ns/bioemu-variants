@@ -5,8 +5,11 @@ Two distances between a pair of conformational ensembles:
 
   jsd_cv      Jensen-Shannon divergence over a 2-D histogram of interpretable
               collective variables (radius of gyration, RMSD to reference).
-  wass_tica   Sliced Wasserstein distance in a shared low-dimensional subspace
-              fitted once per protein on pooled wild-type frames.
+  wass_pca    Sliced Wasserstein distance in a shared low-dimensional subspace
+              fitted once per protein on pooled wild-type frames. The subspace
+              is PCA on pairwise CA distances, NOT TICA: BioEmu samples are
+              independent, so a lag time is undefined and TICA does not apply.
+              Named accordingly so the column cannot be misread.
 
 Three invariants hold everywhere in this module. They are the difference
 between a real measurement and noise:
@@ -58,7 +61,7 @@ __all__ = [
     "load_ensemble",
     "ProteinProjector",
     "jsd_cv",
-    "wass_tica",
+    "wass_pca",
     "physical_fraction",
     "prepare_ensemble",
     "pair_distances",
@@ -219,8 +222,9 @@ class ProteinProjector:
     independently and carry no time ordering, so a lag time has no meaning here.
     This class fits PCA on the same pairwise-distance features that a TICA
     analysis would use, which is the well-defined limit of TICA at zero lag.
-    The column is still named wass_tica for continuity with the proposal; the
-    `method` attribute records what was actually fitted.
+    The `method` attribute records what was actually fitted, and the metric is
+    named wass_pca rather than wass_tica so the output column cannot be
+    mistaken for a TICA projection.
     """
 
     def __init__(self, n_components: int = N_COMPONENTS, stride: int = 1):
@@ -333,7 +337,7 @@ def jsd_cv(cv_a: np.ndarray, cv_b: np.ndarray, bins: int | None = JSD_BINS) -> f
     return float(np.clip(0.5 * (kl_pm + kl_qm), 0.0, 1.0))
 
 
-def wass_tica(
+def wass_pca(
     proj_a: np.ndarray,
     proj_b: np.ndarray,
     n_slices: int = N_SLICES,
@@ -415,7 +419,7 @@ def pair_distances(prep_a: dict, prep_b: dict) -> dict:
         "n_frames": prep_a["n_frames"],
         "masked": prep_a["masked"],
         "jsd_cv": jsd_cv(prep_a["cv"], prep_b["cv"]),
-        "wass_tica": wass_tica(prep_a["proj"], prep_b["proj"]),
+        "wass_pca": wass_pca(prep_a["proj"], prep_b["proj"]),
     }
 
 

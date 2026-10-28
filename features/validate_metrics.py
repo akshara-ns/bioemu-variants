@@ -27,7 +27,7 @@ from ensemble_distance import (
     ProteinProjector,
     collective_variables,
     jsd_cv,
-    wass_tica,
+    wass_pca,
 )
 
 RNG_BASE = 20261023
@@ -85,7 +85,7 @@ def distances(a: Ensemble, b: Ensemble, projector: ProteinProjector) -> tuple:
     cv_b = collective_variables(b, projector.reference_)
     return (
         jsd_cv(cv_a, cv_b),
-        wass_tica(projector.transform(a), projector.transform(b)),
+        wass_pca(projector.transform(a), projector.transform(b)),
     )
 
 
@@ -201,7 +201,7 @@ def main() -> None:
         f"  detection threshold (null mean + 2sd): "
         f"jsd={thr['jsd']:.4f}  wass={thr['wass']:.4f}\n"
     )
-    print(f"  {'shift':>8} {'jsd_cv':>10} {'detect':>7} {'wass_tica':>12} {'detect':>7}")
+    print(f"  {'shift':>8} {'jsd_cv':>10} {'detect':>7} {'wass_pca':>13} {'detect':>7}")
     mono = check_monotonic()
     for shift, j, w in mono:
         print(
@@ -215,7 +215,7 @@ def main() -> None:
     js_ok = all(det[i][1] <= det[i + 1][1] + 1e-6 for i in range(len(det) - 1))
     ws_ok = all(det[i][2] <= det[i + 1][2] + 1e-6 for i in range(len(det) - 1))
     print(
-        f"\n  monotone above the null band: jsd_cv={js_ok}  wass_tica={ws_ok}\n"
+        f"\n  monotone above the null band: jsd_cv={js_ok}  wass_pca={ws_ok}\n"
         "  Below the band both metrics are flat, which is the correct\n"
         "  behaviour: there is no signal there to order."
     )
@@ -224,7 +224,7 @@ def main() -> None:
     print("=" * 72)
     print("3. VARIANCE-ONLY CHANGE  (same mean, added flexibility, in nm)")
     print("=" * 72)
-    print(f"  {'flex':>8} {'jsd_cv':>10} {'wass_tica':>12}")
+    print(f"  {'flex':>8} {'jsd_cv':>10} {'wass_pca':>13}")
     for flex, j, w in check_variance_only():
         print(f"  {flex:>8.3f} {j:>10.4f} {w:>12.4f}")
     print(

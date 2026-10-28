@@ -6,7 +6,7 @@ Outputs
 features/phase0_distances.csv
     One row per mutant, exactly the schema the gate consumes:
       variant_id, js_divergence, js_null_mean, js_null_sd,
-      wasserstein_tica, wass_null_mean, wass_null_sd
+      wasserstein_pca, wass_null_mean, wass_null_sd
 
 features/phase0_pairs_long.csv
     One row per ensemble pair, so the null can be bootstrapped rather than
@@ -185,10 +185,10 @@ def main() -> int:
         }
 
         # null: every unordered wild-type pair
-        null = {"jsd_cv": [], "wass_tica": []}
+        null = {"jsd_cv": [], "wass_pca": []}
         for a, b in itertools.combinations(wt_ids, 2):
             d = pair_distances(prep[a], prep[b])
-            for metric in ("jsd_cv", "wass_tica"):
+            for metric in ("jsd_cv", "wass_pca"):
                 null[metric].append(d[metric])
                 long_rows.append(
                     {
@@ -209,10 +209,10 @@ def main() -> int:
 
         # each mutant against every wild-type repeat
         for vid in mut_ids:
-            per_metric = {"jsd_cv": [], "wass_tica": []}
+            per_metric = {"jsd_cv": [], "wass_pca": []}
             for wt in wt_ids:
                 d = pair_distances(prep[wt], prep[vid])
-                for metric in ("jsd_cv", "wass_tica"):
+                for metric in ("jsd_cv", "wass_pca"):
                     per_metric[metric].append(d[metric])
                     long_rows.append(
                         {
@@ -233,9 +233,9 @@ def main() -> int:
                     "js_divergence": float(np.mean(per_metric["jsd_cv"])),
                     "js_null_mean": null_stats["jsd_cv"][0],
                     "js_null_sd": null_stats["jsd_cv"][1],
-                    "wasserstein_tica": float(np.mean(per_metric["wass_tica"])),
-                    "wass_null_mean": null_stats["wass_tica"][0],
-                    "wass_null_sd": null_stats["wass_tica"][1],
+                    "wasserstein_pca": float(np.mean(per_metric["wass_pca"])),
+                    "wass_null_mean": null_stats["wass_pca"][0],
+                    "wass_null_sd": null_stats["wass_pca"][1],
                     # context columns, ignored by the gate
                     "ddg_exp": ddg.get(vid, float("nan")),
                     "protein_id": protein,
@@ -263,7 +263,7 @@ def main() -> int:
         "js_divergence",
         "js_null_mean",
         "js_null_sd",
-        "wasserstein_tica",
+        "wasserstein_pca",
         "wass_null_mean",
         "wass_null_sd",
     ]
@@ -296,13 +296,13 @@ def main() -> int:
                 (sub.js_divergence - sub.js_null_mean) / sub.js_null_sd
             ).mean()
             w_z = (
-                (sub.wasserstein_tica - sub.wass_null_mean) / sub.wass_null_sd
+                (sub.wasserstein_pca - sub.wass_null_mean) / sub.wass_null_sd
             ).mean()
             ok = sub["ddg_exp"].notna()
             rj = rw = float("nan")
             if ok.sum() >= 4:
                 rj = spearmanr(sub.js_divergence[ok], sub.ddg_exp[ok]).statistic
-                rw = spearmanr(sub.wasserstein_tica[ok], sub.ddg_exp[ok]).statistic
+                rw = spearmanr(sub.wasserstein_pca[ok], sub.ddg_exp[ok]).statistic
             print(
                 f"  {protein:<16} {len(sub):>3} {js_z:>8.2f} {w_z:>8.2f}"
                 f" {rj:>8.3f} {rw:>9.3f}",

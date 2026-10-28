@@ -26,7 +26,7 @@ Usage
 -----
     python recheck_correlations.py \
         --table features/phase0_distances.csv \
-        --cols js_divergence,wasserstein_tica \
+        --cols js_divergence,wasserstein_pca \
         --out features/
 
     python recheck_correlations.py \
