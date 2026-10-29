@@ -4,7 +4,8 @@ Recomputes the Phase 0 distances on random subsets of each ensemble's frames, us
 En's features/run_phase0.py unchanged, then asks whether the gate quantities settle
 before the full 1,000 frames:
     mean z        how far mutants sit above the WT-WT noise floor
-    rho |ddG|     Spearman of distance with |ddG|, pooled and within each protein
+    rho |ddG|     Spearman with |ddG|: of the noise-normalised z (the gate's statistic),
+                  of the raw distance pooled, and of the raw distance within each protein
     null mean     the WT-WT floor itself, which should fall as frames grow
 
 Each frame count below the maximum is repeated over several subsample seeds, so drift
@@ -69,6 +70,7 @@ def summarize_run(path: Path, seen: pd.Series) -> list[dict]:
             within = [spearmanr(g[dist], g["abs_ddg"]).statistic for _, g in sub.groupby("protein_id")]
             rows.append({"metric": label, "subset": subset, "n_mutants": len(sub),
                          "mean_z": z.mean(),
+                         "rho_z": spearmanr(z, sub["abs_ddg"]).statistic,
                          "rho_pooled": spearmanr(sub[dist], sub["abs_ddg"]).statistic,
                          "rho_within": float(np.nanmean(within)),
                          "null_mean": sub.groupby("protein_id")[nm].first().mean()})
@@ -112,7 +114,7 @@ def main() -> None:
         sys.exit("No finished runs to summarize")
 
     tab = pd.DataFrame(per_run)
-    stats = ["mean_z", "rho_pooled", "rho_within", "null_mean"]
+    stats = ["mean_z", "rho_z", "rho_pooled", "rho_within", "null_mean"]
     summary = tab.groupby(["metric", "subset", "n_frames"])[stats].agg(["mean", "std"])
     summary.columns = [f"{a}_{b}" for a, b in summary.columns]
     summary = summary.reset_index()
@@ -121,12 +123,13 @@ def main() -> None:
 
     for (metric, subset), g in summary.groupby(["metric", "subset"], sort=False):
         print(f"\n{metric}  [{subset}]   (mean ± sd over subsample seeds)")
-        print(f"  {'frames':>6}  {'mean z':>13}  {'rho |ddG| pooled':>17}  {'rho within':>13}  {'null mean':>10}")
+        print(f"  {'frames':>6}  {'mean z':>13}  {'rho z (gate)':>13}  {'rho raw pooled':>15}  "
+              f"{'rho within':>13}  {'null mean':>10}")
         for _, r in g.iterrows():
             def fmt(k, w=13):
                 sd = r[f"{k}_std"]
                 return (f"{r[f'{k}_mean']:+.2f}" + (f" ± {sd:.2f}" if sd == sd else "")).rjust(w)
-            print(f"  {int(r.n_frames):>6}  {fmt('mean_z')}  {fmt('rho_pooled', 17)}  "
+            print(f"  {int(r.n_frames):>6}  {fmt('mean_z')}  {fmt('rho_z')}  {fmt('rho_pooled', 15)}  "
                   f"{fmt('rho_within')}  {r['null_mean_mean']:>10.4f}")
     print(f"\nWrote {args.out / 'convergence_summary.csv'}")
     print("Converged if the 750 -> 1000 change is within the seed spread at 750.")
