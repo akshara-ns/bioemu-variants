@@ -39,6 +39,8 @@ To back up results to your laptop, run `bash backup_pull.sh` there.
 
 **Sample-count convergence** (CPU only): `sbatch slurm/convergence.sbatch`. Details at the top of `convergence.py`.
 
+**Track B, hypothesis 2** (embedding amplification): see the usage notes at the top of `amplify.py`.
+
 ## Output
 
 One folder per variant in `$BIOEMU_ROOT/ensembles/<variant_id>/`:
