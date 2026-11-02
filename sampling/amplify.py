@@ -40,6 +40,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import spearmanr
 
 from common import ROOT, write_variants
 from convergence import REPO, summarize_run
@@ -140,59 +141,87 @@ def run_one(k: float, args) -> str:
     return f"k={tag(k)}: {'ok' if rc == 0 else f'FAILED (see {out}/run.log)'}"
 
 
-def physical_fraction(k: float) -> float:
-    """Mean share of frames passing BioEmu's filter: large k may push the head off-distribution."""
-    fr = []
+def physical_fractions(k: float) -> pd.Series:
+    """Per mutant, the share of frames passing BioEmu's filter. Large k can push the head
+    off-distribution, and broken frames would then inflate the distances."""
+    fr = {}
     for s in ensembles_dir(k).glob("*/status.json"):
         if "_WT_r" not in s.parent.name:
             st = json.loads(s.read_text())
             if st.get("n_frames"):
-                fr.append(st["n_physical"] / st["n_frames"])
-    return float(np.mean(fr)) if fr else float("nan")
+                fr[st["variant_id"]] = st["n_physical"] / st["n_frames"]
+    return pd.Series(fr, dtype=float)
 
 
 def analyze(args) -> None:
     ks = [1.0] + sorted(k for k in args.k if k != 1)
-    n_mut = len(pd.read_csv(args.variants))
+    variants = pd.read_csv(args.variants).set_index("variant_id")
     for k in ks:
         done = sum(1 for d in ensembles_dir(k).glob("*/done.flag") if "_WT_r" not in d.parent.name)
-        if done < n_mut:
-            print(f"WARNING: k={tag(k)} has {done}/{n_mut} mutant ensembles finished", flush=True)
+        if done < len(variants):
+            print(f"WARNING: k={tag(k)} has {done}/{len(variants)} mutant ensembles finished", flush=True)
     if not args.summarize_only:
         with ProcessPoolExecutor(max_workers=args.jobs) as pool:
             for msg in pool.map(run_one, ks, [args] * len(ks)):
                 print(msg, flush=True)
 
-    seen = pd.read_csv(args.variants).set_index("variant_id")["seen_protein"]
-    rows, dists = [], {}
+    seen = variants["seen_protein"]
+    dists, phys = {}, {}
     for k in ks:
         path = args.out / f"k{tag(k)}" / "phase0_distances.csv"
         if path.exists():
-            rows += [{"k": k, "physical_frac": physical_fraction(k), **r}
-                     for r in summarize_run(path, seen)]
-            dists[k] = pd.read_csv(path).set_index("variant_id")
+            dists[k], phys[k] = pd.read_csv(path), physical_fractions(k)
     if 1.0 not in dists or len(dists) < 2:
         sys.exit("Need the k = 1 run and at least one amplified run to summarize")
 
+    # Every table twice: all mutants, then only those that stay mostly physical at both
+    # k = 1 and this k, so a rising distance cannot just be broken structures.
+    rows = []
+    for k, df in dists.items():
+        ok = df["variant_id"].map(lambda v: min(phys[k].get(v, 0), phys[1.0].get(v, 0))
+                                  >= args.min_physical)
+        for frames, sub in (("all", df), ("physical", df[ok])):
+            if len(sub) >= 5:
+                rows += [{"k": k, "mutants": frames,
+                          "physical_frac": phys[k].reindex(sub["variant_id"]).mean(), **r}
+                         for r in summarize_run(sub, seen)]
     tab = pd.DataFrame(rows)
     tab.to_csv(args.out / "amplify_summary.csv", index=False)
     for (metric, subset), g in tab.groupby(["metric", "subset"], sort=False):
         print(f"\n{metric}  [{subset}]")
-        print(f"  {'k':>4}  {'mean z':>8}  {'rho z (gate)':>13}  {'rho raw':>8}  {'null mean':>10}  {'physical':>8}")
-        for _, r in g.iterrows():
-            print(f"  {tag(r.k):>4}  {r.mean_z:>+8.2f}  {r.rho_z:>+13.2f}  {r.rho_pooled:>+8.2f}  "
-                  f"{r.null_mean:>10.4f}  {r.physical_frac:>8.3f}")
+        print(f"  {'k':>4}  {'mutants':>9}  {'n':>3}  {'mean z':>8}  {'rho z (gate)':>13}  "
+              f"{'rho raw':>8}  {'physical':>8}")
+        for _, r in g.sort_values(["mutants", "k"]).iterrows():
+            print(f"  {tag(r.k):>4}  {r.mutants:>9}  {r.n_mutants:>3}  {r.mean_z:>+8.2f}  "
+                  f"{r.rho_z:>+13.2f}  {r.rho_pooled:>+8.2f}  {r.physical_frac:>8.3f}")
+    print(f"\n'physical' keeps mutants with >= {args.min_physical:.0%} physical frames at k = 1 and at k")
 
     # Dose response per mutant: does each one move further from WT as k grows?
-    base = dists[1.0]
-    print("\nPer-mutant dose response (distance at k vs at k = 1)")
+    base = dists[1.0].set_index("variant_id")
+    wass = next(c for c in base.columns if c.startswith("wasserstein"))
+    print("\nPer-mutant dose response (distance at k / distance at k = 1)")
     for k in ks[1:]:
         if k not in dists:
             continue
-        for col in ("js_divergence", next(c for c in base.columns if c.startswith("wasserstein"))):
-            ratio = (dists[k][col] / base[col]).dropna()
-            print(f"  k={tag(k):>4}  {col:<17} median ratio {ratio.median():5.2f}, "
-                  f"larger for {(ratio > 1).mean():.0%} of {len(ratio)} mutants")
+        d = dists[k].set_index("variant_id")
+        ok = [v for v in d.index if min(phys[k].get(v, 0), phys[1.0].get(v, 0)) >= args.min_physical]
+        for col in ("js_divergence", wass):
+            for frames, idx in (("all", d.index), ("physical", ok)):
+                ratio = (d.loc[idx, col] / base[col].reindex(idx)).dropna()
+                if len(ratio):
+                    print(f"  k={tag(k):>4}  {col:<17} {frames:>9}: median {ratio.median():5.2f}, "
+                          f"larger for {(ratio > 1).mean():.0%} of {len(ratio)}")
+
+    # Breakage as a readout: do the most destabilizing mutants lose physical frames first?
+    print("\nPhysical fraction vs |ddG| (negative = high-|ddG| mutants break more)")
+    abs_ddg = variants["ddg_exp"].abs()
+    for k in ks:
+        if k in phys:
+            pf = phys[k].reindex(variants.index)
+            for subset, idx in (("all", variants.index), ("unseen", variants.index[~seen.astype(bool)])):
+                rho = spearmanr(pf[idx], abs_ddg[idx], nan_policy="omit").statistic
+                print(f"  k={tag(k):>4}  [{subset:>6}]  rho {rho:+.2f}   "
+                      f"below {args.min_physical:.0%}: {int((pf[idx] < args.min_physical).sum())}/{len(idx)}")
     print(f"\nWrote {args.out / 'amplify_summary.csv'}")
 
 
@@ -208,6 +237,7 @@ def main() -> None:
     a.add_argument("--variants", type=Path,
                    default=REPO / "baselines/variants/phase0_variants_audited.csv")
     a.add_argument("--out", type=Path, default=ROOT / "amplify")
+    a.add_argument("--min-physical", type=float, default=0.5)
     a.add_argument("--summarize-only", action="store_true")
     args = ap.parse_args()
     if args.command == "prepare":

@@ -59,8 +59,8 @@ def metric_columns(df: pd.DataFrame) -> dict:
             "wass": (wass, "wass_null_mean", "wass_null_sd")}
 
 
-def summarize_run(path: Path, seen: pd.Series) -> list[dict]:
-    df = pd.read_csv(path)
+def summarize_run(src: Path | pd.DataFrame, seen: pd.Series) -> list[dict]:
+    df = src.copy() if isinstance(src, pd.DataFrame) else pd.read_csv(src)
     df["seen"] = df["variant_id"].map(seen).astype(bool)
     df["abs_ddg"] = df["ddg_exp"].abs()
     rows = []
