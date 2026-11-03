@@ -25,6 +25,7 @@ import numpy as np
 from ensemble_distance import Ensemble, ProteinProjector
 from ensemble_features import (
     StateModel,
+    WildTypeReference,
     native_contacts,
     segments_from_dssp,
     variant_features,
@@ -81,6 +82,21 @@ def synth(
     return Ensemble(vid, xyz, np.ones(n_frames, bool), np.arange(N_RES))
 
 
+_REF_CACHE = {}
+
+
+def _ref(wt, native, segs):
+    """Build the wild-type reference once and reuse it across checks."""
+    key = id(wt)
+    if key not in _REF_CACHE:
+        _REF_CACHE[key] = WildTypeReference(wt, native, segs)
+    return _REF_CACHE[key]
+
+
+def _pop(proj, states, wt):
+    return np.mean([states.populations(proj, e) for e in wt], axis=0)
+
+
 def setup():
     wt = [synth(f"WT_r{i}", SEED + i) for i in range(1, 6)]
     native = native_contacts(wt)
@@ -106,7 +122,8 @@ def main() -> None:
     monotone = True
     for amp in [0.00, 0.05, 0.10, 0.20, 0.35]:
         mut = synth("MUT", SEED + 99, attack=(target[1], target[2], amp) if amp else None)
-        f = variant_features(mut, wt, native, segs, proj, states)
+        f = variant_features(mut, _ref(wt, native, segs), proj, states,
+                             _pop(proj, states, wt))
         h2 = f.get("seg_H2_dunf", 0.0)
         print(
             f"  {amp:>6.2f} {f['worst_segment'] or '-':>7}"
@@ -125,7 +142,8 @@ def main() -> None:
     print("3. SPECIFICITY  (an unperturbed mutant)")
     print("=" * 72)
     null = synth("NULL", SEED + 500)
-    f = variant_features(null, wt, native, segs, proj, states)
+    f = variant_features(null, _ref(wt, native, segs), proj, states,
+                         _pop(proj, states, wt))
     seg_deltas = {k: v for k, v in f.items() if k.endswith("_dunf")}
     print(f"  delta_q = {f['delta_q']:+.4f}   state_shift = {f['state_shift_jsd']:.4f}")
     print(f"  per-segment unfolding deltas: "
@@ -141,7 +159,8 @@ def main() -> None:
     print(f"  {'case':>10} {'site contacts':>14} {'wt':>7} {'delta':>8} {'open_frac':>10}")
     for label, shift in [("buried", -0.25), ("unchanged", 0.0), ("exposed", 0.45)]:
         mut = synth("SITE", SEED + 77, site=(24, shift))
-        f = variant_features(mut, wt, native, segs, proj, states, site_index=24)
+        f = variant_features(mut, _ref(wt, native, segs), proj, states,
+                             _pop(proj, states, wt), site_index=24)
         print(
             f"  {label:>10} {f['site_contacts_mean']:>14.2f}"
             f" {f['site_contacts_wt']:>7.2f} {f['site_delta_contacts']:>8.2f}"

@@ -48,7 +48,12 @@ import pandas as pd
 
 from ensemble_distance import load_ensemble
 from ensemble_distance import ProteinProjector
-from ensemble_features import StateModel, native_contacts, variant_features
+from ensemble_features import (
+    StateModel,
+    WildTypeReference,
+    native_contacts,
+    variant_features,
+)
 from static_baseline import fetch_pdb, residue_table
 
 WT_TOKEN = "_WT_r"
@@ -192,10 +197,13 @@ def main() -> int:
         native = native_contacts(wt)
         projector = ProteinProjector().fit(wt)
         states = StateModel().fit(projector, wt)
+        # the wild-type side, computed once and reused for every mutant
+        wt_ref = WildTypeReference(wt, native, segments)
+        wt_pop = np.mean([states.populations(projector, e) for e in wt], axis=0)
         print(
             f"  {protein}: {len(wt)} WT, {len(mut_ids)} mutants, n={n_frames}, "
             f"offset {offset:+d}, segments {[s[0] for s in segments]}",
-            file=sys.stderr,
+            file=sys.stderr, flush=True,
         )
 
         for vid in mut_ids:
@@ -209,7 +217,7 @@ def main() -> int:
                 site_index = None
 
             feats = variant_features(
-                mut, wt, native, segments, projector, states, site_index
+                mut, wt_ref, projector, states, wt_pop, site_index
             )
             feats.update(
                 {

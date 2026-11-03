@@ -1,0 +1,26 @@
+  BARNASE_1A2P: 5 WT, 12 mutants, n=963, offset +2, segments ['H1', 'H2', 'H3', 'H4', 'E1', 'E2', 'E3', 'E4']
+  CSPB_1CSP: 5 WT, 12 mutants, n=965, offset +0, segments ['E1', 'E2', 'E3', 'H1', 'E4', 'E5']
+  GB1_1PGA: 5 WT, 12 mutants, n=923, offset +0, segments ['E1', 'E2', 'H1', 'E3', 'E4']
+  RNT1_1RN1: 5 WT, 12 mutants, n=939, offset +0, segments ['E1', 'E2', 'H1', 'E3', 'E4', 'E5', 'E6']
+  T4L_2LZM: 5 WT, 12 mutants, n=981, offset +0, segments ['H1', 'E1', 'E2', 'E3', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9', 'H10']
+
+wrote 60 variants -> ablation_mask/tracka_features.csv
+
+======================================================================
+FEATURE PREVIEW (the evaluation is Member 2's; this is a check)
+======================================================================
+  variants with a named worst segment: 51 / 60
+  most frequently implicated segments:
+    {'H1': 17, 'E1': 6, 'E2': 6, 'H4': 4, 'E5': 4}
+
+  feature                    rho(ddG)          p
+  delta_q                      -0.351   5.93e-03
+  delta_unfolded_frac           0.194   1.37e-01
+  worst_segment_dunf            0.435   5.13e-04
+  site_delta_contacts          -0.029   8.25e-01
+  site_open_frac                0.061   6.41e-01
+  state_shift_jsd               0.347   6.52e-03
+
+  Compare these against the static-structure baseline, not
+  against zero. A feature below |rho| ~0.42 on this variant set
+  has not beaten burial computed from a crystal structure.

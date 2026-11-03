@@ -53,6 +53,7 @@ __all__ = [
     "segment_features",
     "site_opening",
     "StateModel",
+    "WildTypeReference",
     "variant_features",
 ]
 
@@ -88,23 +89,27 @@ def native_contacts(
     return (freq / total) >= fraction
 
 
-def q_per_frame(ens: Ensemble, native: np.ndarray) -> np.ndarray:
+def q_per_frame(
+    ens: Ensemble, native: np.ndarray, cm: np.ndarray | None = None
+) -> np.ndarray:
     """Fraction of native contacts present, one value per frame."""
     n_native = native.sum()
     if n_native == 0:
         return np.zeros(ens.n_frames)
-    cm = contact_map(ens)
+    cm = contact_map(ens) if cm is None else cm
     return (cm & native[None]).sum(axis=(1, 2)) / n_native
 
 
-def q_per_residue(ens: Ensemble, native: np.ndarray) -> np.ndarray:
+def q_per_residue(
+    ens: Ensemble, native: np.ndarray, cm: np.ndarray | None = None
+) -> np.ndarray:
     """
     (n_frames, n_res) fraction of each residue's native contacts retained.
     Residues with no native contacts are reported as 1.0, meaning nothing to
     lose, rather than 0.0, which would read as fully unfolded.
     """
     per_res_native = native.sum(axis=1)
-    cm = contact_map(ens)
+    cm = contact_map(ens) if cm is None else cm
     kept = (cm & native[None]).sum(axis=2)
     out = np.ones_like(kept, dtype=np.float64)
     nz = per_res_native > 0
@@ -152,14 +157,15 @@ def segments_from_dssp(ss: str, offset: int = 0) -> list[tuple]:
 
 
 def segment_features(
-    ens: Ensemble, native: np.ndarray, segments: list[tuple]
+    ens: Ensemble, native: np.ndarray, segments: list[tuple],
+    cm: np.ndarray | None = None,
 ) -> dict:
     """
     Per-segment mean q and the fraction of frames in which the segment is
     unfolded. The frame fraction is the quantity that detects a mutation
     opening a region part of the time, which a mean over frames hides.
     """
-    qres = q_per_residue(ens, native)
+    qres = q_per_residue(ens, native, cm)
     out = {}
     n_res = qres.shape[1]
     for name, start, end in segments:
@@ -179,7 +185,8 @@ def segment_features(
 # --------------------------------------------------------------------------
 
 def site_opening(
-    ens: Ensemble, site_index: int, wt_contact_mean: float | None = None
+    ens: Ensemble, site_index: int, wt_contact_mean: float | None = None,
+    cm: np.ndarray | None = None,
 ) -> dict:
     """
     Burial of one residue across the ensemble: mean contact number, its
@@ -188,7 +195,7 @@ def site_opening(
 
     `site_index` is 0-based into the chain.
     """
-    cm = contact_map(ens)
+    cm = contact_map(ens) if cm is None else cm
     n_res = cm.shape[1]
     if not 0 <= site_index < n_res:
         return {"contacts_mean": float("nan"), "contacts_sd": float("nan"),
@@ -256,21 +263,59 @@ def population_shift(p_mut: np.ndarray, p_wt: np.ndarray) -> float:
 # per-variant assembly
 # --------------------------------------------------------------------------
 
+
+class WildTypeReference:
+    """
+    Everything derived from the wild-type repeats, computed once per protein.
+
+    Without this the wild-type contact maps are rebuilt inside every call to
+    variant_features: five repeats x three uses x twelve mutants is over two
+    hundred reconstructions of the same arrays per protein, each one a
+    (n_frames, n_res, n_res) boolean. Computing them once is the difference
+    between minutes and hours on the longer chains.
+    """
+
+    def __init__(self, wt_ensembles, native, segments):
+        self.native = native
+        self.segments = segments
+        self.n_repeats = len(wt_ensembles)
+        q_parts, seg_parts, site_parts = [], [], []
+        for e in wt_ensembles:
+            cm = contact_map(e)
+            q_parts.append(q_per_frame(e, native, cm))
+            seg_parts.append(segment_features(e, native, segments, cm))
+            # mean contact count per residue, so any mutated site can be
+            # looked up later without touching the contact map again
+            site_parts.append(cm.sum(axis=2).mean(axis=0))
+        self.q = np.concatenate(q_parts)
+        self.seg = seg_parts
+        self.site_contacts = np.mean(site_parts, axis=0)
+
+    def site_mean(self, index: int) -> float:
+        if not 0 <= index < len(self.site_contacts):
+            return float("nan")
+        return float(self.site_contacts[index])
+
+
 def variant_features(
     mutant: Ensemble,
-    wt_ensembles: list[Ensemble],
-    native: np.ndarray,
-    segments: list[tuple],
+    wt_ref: "WildTypeReference",
     projector: ProteinProjector,
     states: StateModel,
+    wt_populations: np.ndarray,
     site_index: int | None = None,
 ) -> dict:
     """
     One feature row for one mutant, every quantity expressed relative to the
     wild type of the same protein.
+
+    `wt_ref` carries the wild-type side, computed once per protein, and
+    `wt_populations` the wild-type state populations, for the same reason.
     """
-    q_mut = q_per_frame(mutant, native)
-    q_wt = np.concatenate([q_per_frame(e, native) for e in wt_ensembles])
+    native, segments = wt_ref.native, wt_ref.segments
+    cm_mut = contact_map(mutant)
+    q_mut = q_per_frame(mutant, native, cm_mut)
+    q_wt = wt_ref.q
 
     feats = {
         "q_mean": float(q_mut.mean()),
@@ -282,8 +327,8 @@ def variant_features(
         ),
     }
 
-    seg_mut = segment_features(mutant, native, segments)
-    seg_wt = [segment_features(e, native, segments) for e in wt_ensembles]
+    seg_mut = segment_features(mutant, native, segments, cm_mut)
+    seg_wt = wt_ref.seg
     worst_unf, worst_unf_val = None, 0.0
     worst_dq, worst_dq_val = None, 0.0
     for name, vals in seg_mut.items():
@@ -343,19 +388,15 @@ def variant_features(
     feats["worst_segment_dq_z"] = worst_dq_val
 
     if site_index is not None:
-        wt_site = float(
-            np.mean([site_opening(e, site_index)["contacts_mean"] for e in wt_ensembles])
-        )
-        s = site_opening(mutant, site_index, wt_contact_mean=wt_site)
+        wt_site = wt_ref.site_mean(site_index)
+        s = site_opening(mutant, site_index, wt_contact_mean=wt_site, cm=cm_mut)
         feats["site_contacts_mean"] = s["contacts_mean"]
         feats["site_contacts_wt"] = wt_site
         feats["site_delta_contacts"] = s["contacts_mean"] - wt_site
         feats["site_open_frac"] = s.get("open_frac", float("nan"))
 
     p_mut = states.populations(projector, mutant)
-    p_wt = np.mean(
-        [states.populations(projector, e) for e in wt_ensembles], axis=0
-    )
+    p_wt = wt_populations
     feats["state_shift_jsd"] = population_shift(p_mut, p_wt)
     for i, (a, b) in enumerate(zip(p_mut, p_wt)):
         feats[f"state{i}_mut"] = float(a)

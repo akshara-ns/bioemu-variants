@@ -1,0 +1,49 @@
+60 variants, 18 stabilizing (ddG < 0), 42 destabilizing
+
+============================================================================
+delta_q
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12    -0.622      -0.503        -0.345
+  CSPB_1CSP         12    -0.818       0.077        -0.643
+  GB1_1PGA          12    -0.574      -0.308        -0.232
+  RNT1_1RN1         12    -0.427      -0.357        -0.442
+  T4L_2LZM          12    -0.462      -0.545        -0.417
+
+  pooled signed          rho=-0.603  95% CI [-0.757, -0.385]  p=0.000
+  pooled magnitude       rho=-0.342  95% CI [-0.570, -0.064]  p=0.017  <- quote this
+  pooled destabilizing   rho=-0.427  95% CI [-0.634, -0.162]  p=0.002
+
+============================================================================
+delta_unfolded_frac
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12     0.183       0.045        -0.053
+  CSPB_1CSP         12     0.856      -0.137         0.643
+  GB1_1PGA          12     0.532       0.231         0.116
+  RNT1_1RN1         12     0.088      -0.018         0.091
+  T4L_2LZM          12    -0.518      -0.194        -0.548
+
+  pooled signed          rho=+0.304  95% CI [+0.022, +0.542]  p=0.035
+  pooled magnitude       rho=-0.014  95% CI [-0.297, +0.271]  p=0.923  <- quote this
+  pooled destabilizing   rho=+0.061  95% CI [-0.227, +0.339]  p=0.684
+
+============================================================================
+site_delta_contacts
+============================================================================
+  protein            n    signed   magnitude   destab only
+  BARNASE_1A2P      12     0.224       0.098        -0.091
+  CSPB_1CSP         12    -0.503       0.622         0.571
+  GB1_1PGA          12    -0.231      -0.392        -0.667
+  RNT1_1RN1         12     0.287       0.070         0.200
+  T4L_2LZM          12    -0.112      -0.378        -0.300
+
+  pooled signed          rho=-0.076  95% CI [-0.352, +0.213]  p=0.611
+  pooled magnitude       rho=+0.017  95% CI [-0.268, +0.300]  p=0.909  <- quote this
+  pooled destabilizing   rho=-0.071  95% CI [-0.348, +0.218]  p=0.636
+
+Note: this feature has its own direction, so the signed
+correlation is interpretable here and the magnitude test is
+the secondary reading, not the replacement.
+
+wrote ./correlations_tracka_signed.csv

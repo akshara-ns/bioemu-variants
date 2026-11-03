@@ -1,0 +1,51 @@
+no ESM-1v scores supplied: baseline is single-structure only.
+The TA's point asks for the sequence score too, so rerun with
+--esm once it exists.
+
+59 variants, 5 proteins
+baseline: ['rsa', 'n_contacts']
+ensemble: ['delta_q', 'state_shift_jsd', 'worst_segment_dunf']
+
+============================================================================
+TARGET: signed ddG
+============================================================================
+
+  Partial Spearman, ensemble feature given the baseline
+  feature                  raw rho   partial        p   retained
+  delta_q                   -0.333    -0.219    0.095       66%
+  state_shift_jsd           +0.456    +0.312    0.016       68%
+  worst_segment_dunf        +0.462    +0.333    0.010       72%
+
+  Leave-one-protein-out ridge, matched capacity (alpha=1.0)
+  model                                     rho(pred, truth)
+  baseline only                                        0.352
+  baseline + delta_q                                   0.343   -0.009
+  baseline + state_shift_jsd                           0.360   +0.008
+  baseline + worst_segment_dunf                        0.352   -0.000
+  baseline + all ensemble                              0.321   -0.030
+
+============================================================================
+TARGET: |ddG|
+============================================================================
+
+  Partial Spearman, ensemble feature given the baseline
+  feature                  raw rho   partial        p   retained
+  delta_q                   -0.139    +0.026    0.847       19%
+  state_shift_jsd           +0.324    +0.132    0.317       41%
+  worst_segment_dunf        +0.228    +0.058    0.662       25%
+
+  Leave-one-protein-out ridge, matched capacity (alpha=1.0)
+  model                                     rho(pred, truth)
+  baseline only                                        0.498
+  baseline + delta_q                                   0.493   -0.005
+  baseline + state_shift_jsd                           0.490   -0.009
+  baseline + worst_segment_dunf                        0.487   -0.011
+  baseline + all ensemble                              0.406   -0.092
+
+Reading these: a partial correlation near zero means the baseline
+already contained whatever the ensemble feature was carrying. A
+partial close to the raw correlation means the two are largely
+independent. The LOPO numbers say whether that surviving signal is
+enough to improve prediction on a protein the model never saw.
+
+wrote ./incremental_value.csv
