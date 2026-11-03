@@ -1,0 +1,7 @@
+GB1_1PGA_Y3V: 56 residues, worst segment E2
+T4L_2LZM_L66P: 164 residues, worst segment H1
+findfont: Failed to find font weight 600 for DejaVu Sans, now using 700.
+findfont: Failed to find font weight 600 for DejaVu Sans, now using 700.
+wrote figures/case_studies.png
+wrote figures/case_studies.pdf
+wrote figures/case_study_profiles.csv
