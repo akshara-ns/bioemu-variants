@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import textwrap
 
 import numpy as np
 import pandas as pd
@@ -94,6 +95,23 @@ def residue_delta_q(ens_dir, protein, variant_id, pos, segments, n_frames=None):
     return q_mut - q_wt
 
 
+SUBTITLE_WRAP = 112   # characters that fit the axes width at 8.5pt
+
+
+def place_subtitle(ax, text, fontsize=8.5):
+    """
+    Wrap the subtitle to the axes width and reserve room for it above.
+
+    Left unwrapped, a long line forces the saved canvas wider than the plots
+    and the figure ends up mostly empty margin.
+    """
+    wrapped = textwrap.fill(text, SUBTITLE_WRAP)
+    n = wrapped.count("\n") + 1
+    ax.text(0, 1.012, wrapped, transform=ax.transAxes, color=INK_2,
+            fontsize=fontsize, va="bottom", linespacing=1.35)
+    return 16 + 11.5 * n          # title pad that clears n subtitle lines
+
+
 def panel_profile(ax, dq, pos, segment_span, title, subtitle, ylim):
     """One case study: per-residue change, the mutated site, the segment."""
     x = np.arange(1, len(dq) + 1)
@@ -115,10 +133,9 @@ def panel_profile(ax, dq, pos, segment_span, title, subtitle, ylim):
 
     ax.set_ylim(*ylim)
     ax.set_xlim(1, len(dq))
+    pad = place_subtitle(ax, subtitle)
     ax.set_title(title, color=INK, fontsize=11, fontweight="600", loc="left",
-                 pad=26)
-    ax.text(0, 1.015, subtitle, transform=ax.transAxes, color=INK_2,
-            fontsize=8.5, va="bottom")
+                 pad=pad)
     ax.set_xlabel("residue", color=INK_2, fontsize=9)
     style_axis(ax)
 
@@ -144,12 +161,11 @@ def panel_scatter(ax, df, marked):
     ax.set_ylim(y.min() / 2.2, y.max() * 3.2)
     ax.set_xlabel("experimental |ddG|  (kcal/mol)", color=INK_2, fontsize=9)
     ax.set_ylabel("|change in folded fraction|", color=INK_2, fontsize=9)
+    pad = place_subtitle(
+        ax, "60 variants, 5 proteins. Log scale: the spread is two orders of "
+            "magnitude.")
     ax.set_title("C   Response size does not track how damaging the mutation is",
-                 color=INK, fontsize=11, fontweight="600", loc="left", pad=26)
-    ax.text(0, 1.015,
-            "60 variants, 5 proteins. Log scale: the spread is two orders of "
-            "magnitude.",
-            transform=ax.transAxes, color=INK_2, fontsize=8.5, va="bottom")
+                 color=INK, fontsize=11, fontweight="600", loc="left", pad=pad)
     style_axis(ax)
     ax.grid(axis="y", color=BAND, linewidth=0.7, zorder=0)
     ax.set_axisbelow(True)
@@ -212,11 +228,31 @@ def main() -> int:
     tk["absdd"] = tk["ddg_exp"].abs()
     tk["absdq"] = tk["delta_q"].abs().clip(lower=1e-4)
 
-    fig = plt.figure(figsize=(9.5, 9.6), facecolor=SURFACE)
-    gs = fig.add_gridspec(3, 1, hspace=0.75, left=0.10, right=0.97,
-                          top=0.93, bottom=0.11)
+    fig = plt.figure(figsize=(9.5, 10.2), facecolor=SURFACE)
+    gs = fig.add_gridspec(3, 1, hspace=0.85, left=0.10, right=0.97,
+                          top=0.93, bottom=0.145)
+
+    # Captions describe what the rendered profiles actually show. An earlier
+    # version asserted that A was a local effect and B was no effect; the real
+    # data is the other way round, and the figure would have contradicted its
+    # own labels.
+    WRITTEN = {
+        "GB1_1PGA_Y3V": (
+            "A   GB1 Y3V: the whole domain loosens, not one strand",
+            "ddG +4.0 kcal/mol, folded fraction -13.4%. Every residue sheds "
+            "10-20% of its native contacts, deepest near the substitution and "
+            "at the C terminus. A 56-residue domain coming apart cooperatively, "
+            "not a local lesion."),
+        "T4L_2LZM_L66P": (
+            "B   T4L L66P: a sharp local response that does not propagate",
+            "ddG +9.7 kcal/mol, the largest in the set, yet folded fraction "
+            "falls only 1.1%. The spike sits exactly on residue 66 and decays "
+            "within a few residues; past residue 80 the chain is untouched."),
+    }
 
     def default_title(vid, letter):
+        if vid in WRITTEN:
+            return WRITTEN[vid]
         row = tk[tk.variant_id == vid]
         dd = float(row.ddg_exp.iloc[0]) if len(row) else float("nan")
         dq = float(row.delta_q.iloc[0]) if len(row) else float("nan")
@@ -241,7 +277,8 @@ def main() -> int:
         p = profiles[vid]
         t, sub = titles[vid]
         if p["span"]:
-            sub += f"  Shaded: segment {p['segment']}."
+            sub += (f"  Shaded: segment {p['segment']}, the element the "
+                    f"worst-segment feature selected.")
         panel_profile(ax, p["dq"], p["pos"], p["span"], t, sub, ylim)
         if i == 0:
             ax.set_ylabel("change in retained native contacts",
@@ -252,11 +289,18 @@ def main() -> int:
               zip(cases, (ACCENT, CONTRAST), "AB")]
     panel_scatter(fig.add_subplot(gs[2, 0]), tk, marked)
 
-    fig.text(0.10, 0.025,
-             "Case studies are hypotheses about mechanism, not validated "
-             "mechanisms: the ensemble signal does not transfer between "
-             "proteins (leave-one-protein-out).",
-             color=MUTED, fontsize=8)
+    fig.text(0.10, 0.050,
+             textwrap.fill(
+                 "In B the selected segment is not where the response is: "
+                 "averaging over an element dilutes a one-residue spike, so a "
+                 "broad shallow dip outranks it.", SUBTITLE_WRAP),
+             color=INK_2, fontsize=8, linespacing=1.35)
+    fig.text(0.10, 0.010,
+             textwrap.fill(
+                 "Case studies are hypotheses about mechanism, not validated "
+                 "mechanisms: the ensemble signal does not transfer between "
+                 "proteins (leave-one-protein-out).", SUBTITLE_WRAP),
+             color=MUTED, fontsize=8, linespacing=1.35)
 
     for ext in ("png", "pdf"):
         dest = os.path.join(args.out, f"case_studies.{ext}")
