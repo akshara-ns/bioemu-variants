@@ -1,0 +1,49 @@
+60 variants: 42 destabilizing, 18 stabilizing
+a constant rule scores 70% on this split
+
+========================================================================
+delta_q   (expected to fall when destabilized)
+========================================================================
+  overall agreement         70%  (42/60)
+  constant-rule baseline    70%   <- compare against this, not 50%
+  destabilizing group       81%  (34/42)
+  stabilizing group         44%  (8/18)   p=0.815 vs chance
+  balanced accuracy         63%
+  -> no better than a constant rule
+
+  graded association, destabilizing only (Fisher z over 5 proteins):
+    rho = -0.427   p = 0.002
+
+  magnitude of delta_q: median 0.0026, max 0.1338
+
+========================================================================
+delta_unfolded_frac   (expected to rise when destabilized)
+========================================================================
+  overall agreement         60%  (36/60)
+  constant-rule baseline    70%   <- compare against this, not 50%
+  destabilizing group       60%  (25/42)
+  stabilizing group         61%  (11/18)   p=0.481 vs chance
+  balanced accuracy         60%
+  -> no better than a constant rule
+
+  graded association, destabilizing only (Fisher z over 5 proteins):
+    rho = +0.061   p = 0.684
+
+  magnitude of delta_unfolded_frac: median 0.0014, max 0.1646
+
+========================================================================
+site_delta_contacts   (expected to fall when destabilized)
+========================================================================
+  overall agreement         52%  (31/60)
+  constant-rule baseline    70%   <- compare against this, not 50%
+  destabilizing group       57%  (24/42)
+  stabilizing group         39%  (7/18)   p=0.481 vs chance
+  balanced accuracy         48%
+  -> no better than a constant rule
+
+  graded association, destabilizing only (Fisher z over 5 proteins):
+    rho = -0.071   p = 0.636
+
+  magnitude of site_delta_contacts: median 0.0957, max 1.4138
+
+wrote ./sign_agreement.csv
