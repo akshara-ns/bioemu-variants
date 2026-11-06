@@ -13,12 +13,23 @@ which says the signal does not transfer between proteins.
 A and B share a y-axis. That is the point of the figure: the contrast is only
 legible at a common scale, and plotting each to its own limits would hide it.
 
-Needs the raw ensembles, so it has to run before the sampling data is deleted.
+Runs either from the raw ensembles or, with --profiles, from the per-residue
+profiles this script itself writes. The second path is what keeps the figure
+reproducible after the sampling data on Bridges-2 is cleared, which was the
+reason for writing that CSV in the first place.
 
 Usage
 -----
     python case_study_figures.py \\
         --ensembles $BIOEMU_ROOT/ensembles \\
+        --variants features/variants_renumbered.csv \\
+        --tracka features/tracka_features.csv \\
+        --pdb-dir pdb/ \\
+        --out features/figures/
+
+    # rebuild from committed CSVs only, no raw ensembles needed
+    python case_study_figures.py \\
+        --profiles features/figures/case_study_profiles.csv \\
         --variants features/variants_renumbered.csv \\
         --tracka features/tracka_features.csv \\
         --pdb-dir pdb/ \\
@@ -173,7 +184,11 @@ def panel_scatter(ax, df, marked):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--ensembles", required=True)
+    ap.add_argument("--ensembles", default=None,
+                    help="raw ensemble directory; omit when --profiles is given")
+    ap.add_argument("--profiles", default=None,
+                    help="case_study_profiles.csv, to rebuild the figure from "
+                         "committed data instead of the raw ensembles")
     ap.add_argument("--variants", required=True)
     ap.add_argument("--tracka", required=True)
     ap.add_argument("--pdb-dir", default="pdb")
@@ -185,8 +200,13 @@ def main() -> int:
                     help="optional 'A title|A subtitle|B title|B subtitle'")
     args = ap.parse_args()
 
+    if not args.ensembles and not args.profiles:
+        print("give either --ensembles or --profiles", file=sys.stderr)
+        return 2
+
     v = pd.read_csv(args.variants)
     tk = pd.read_csv(args.tracka)
+    prof = pd.read_csv(args.profiles) if args.profiles else None
     os.makedirs(args.out, exist_ok=True)
     cases = [c.strip() for c in args.cases.split(",") if c.strip()][:2]
 
@@ -202,8 +222,14 @@ def main() -> int:
         try:
             res_df = residue_table(fetch_pdb(pdb_id, args.pdb_dir))
             segments = gap_safe_segments(res_df, offset)
-            dq = residue_delta_q(args.ensembles, protein, vid,
-                                 int(row["pos"]), segments, args.n_frames)
+            if prof is not None:
+                g = prof[prof.variant_id == vid].sort_values("residue")
+                if g.empty:
+                    raise RuntimeError(f"not in {args.profiles}")
+                dq = g["delta_q_residue"].to_numpy(dtype=float)
+            else:
+                dq = residue_delta_q(args.ensembles, protein, vid,
+                                     int(row["pos"]), segments, args.n_frames)
         except Exception as exc:  # noqa: BLE001
             print(f"{vid}: {exc}", file=sys.stderr)
             continue
@@ -236,18 +262,29 @@ def main() -> int:
     # version asserted that A was a local effect and B was no effect; the real
     # data is the other way round, and the figure would have contradicted its
     # own labels.
+    # Captions describe what the domain-boundary analysis measured, not what the
+    # profiles look like by eye. An earlier version called B "a sharp local
+    # response that does not propagate"; the boundary-free statistics say the
+    # opposite, and the literature mechanism agrees with the statistics.
     WRITTEN = {
         "GB1_1PGA_Y3V": (
-            "A   GB1 Y3V: the whole domain loosens, not one strand",
-            "ddG +4.0 kcal/mol, folded fraction -13.4%. Every residue sheds "
-            "10-20% of its native contacts, deepest near the substitution and "
-            "at the C terminus. A 56-residue domain coming apart cooperatively, "
-            "not a local lesion."),
+            "A   GB1 Y3V: the N-terminal hairpin loosens, and so does the rest "
+            "of the domain",
+            "ddG +4.0 kcal/mol, folded fraction -13.4%. Tyr3 is one of six "
+            "hydrophobic-core residues forming the folding nucleus, on strand "
+            "b1. The response peaks on both strands of the N-terminal hairpin - "
+            "residues 1-7 and 15-21, each 1.5x a flat profile - and no part of "
+            "the chain is spared. Not a local lesion: 1.3x enrichment within 5 "
+            "residues of the site, p = 0.07."),
         "T4L_2LZM_L66P": (
-            "B   T4L L66P: a sharp local response that does not propagate",
+            "B   T4L L66P: one domain of two loosens, which is not a local "
+            "lesion either",
             "ddG +9.7 kcal/mol, the largest in the set, yet folded fraction "
-            "falls only 1.1%. The spike sits exactly on residue 66 and decays "
-            "within a few residues; past residue 80 the chain is untouched."),
+            "falls only 1.1%. Residues 1-82 carry 91.5% of the response and "
+            "83-164 only 8.4%: the N-terminal domain and the interdomain helix "
+            "move, the C-terminal domain does not. Leu66 sits in that helix, "
+            "where proline is known to disrupt it and open a solvent pocket "
+            "into the hydrophobic core (Gray et al. 1996)."),
     }
 
     def default_title(vid, letter):
@@ -291,9 +328,12 @@ def main() -> int:
 
     fig.text(0.10, 0.050,
              textwrap.fill(
-                 "In B the selected segment is not where the response is: "
-                 "averaging over an element dilutes a one-residue spike, so a "
-                 "broad shallow dip outranks it.", SUBTITLE_WRAP),
+                 "In neither panel does the shaded element contain the "
+                 "substitution: it is the paired strand b2 for GB1 and the "
+                 "N-terminal helix for T4L. With a domain-scale response the "
+                 "most-affected element need not be the mutated one, so "
+                 "worst_segment answers a different question than it appears "
+                 "to.", SUBTITLE_WRAP),
              color=INK_2, fontsize=8, linespacing=1.35)
     fig.text(0.10, 0.010,
              textwrap.fill(
@@ -308,7 +348,11 @@ def main() -> int:
                     bbox_inches="tight")
         print(f"wrote {dest}", file=sys.stderr)
 
-    # the per-residue profiles, so the figure survives deletion of the raw data
+    # the per-residue profiles, so the figure survives deletion of the raw data.
+    # Skipped when they were the input: --profiles and --out can name the same
+    # file, and rewriting it would drop any variant that failed to load.
+    if prof is not None:
+        return 0
     out = []
     for vid, p in profiles.items():
         for i, val in enumerate(p["dq"], start=1):
