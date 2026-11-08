@@ -1,0 +1,43 @@
+
+wrote profile_decomposition.csv
+
+=== how much of each profile the other variants predict ===
+  protein            n  mean pairwise rho  median generic R2
+  BARNASE_1A2P      12              0.314               39%
+  CSPB_1CSP         12              0.278               25%
+  GB1_1PGA          12              0.106               21%
+  RNT1_1RN1         12              0.228                1%
+  T4L_2LZM          12              0.167                8%
+  ALL               60                                  21%
+
+=== does removing the generic response expose the site? ===
+
+--- leave-site-out (n = 60) ---
+                                raw   residual   change
+  median enrichment            1.48       1.32    -0.16
+  median localization          0.08       0.08    +0.01
+  peak within 1 residue        8          9       +1   of 60
+  residual beats raw in 20 of 60 (33%)
+  Wilcoxon p = 0.017 (residual worse)
+
+--- leave-one-out (n = 60) ---
+                                raw   residual   change
+  median enrichment            1.48       1.26    -0.21
+  median localization          0.08       0.08    +0.00
+  peak within 1 residue        8          8       +0   of 60
+  residual beats raw in 20 of 60 (33%)
+  Wilcoxon p = 0.006 (residual worse)
+
+--- the 16 variants sharing a site with another, leave-site-out ---
+
+--- shared-site subset (n = 16) ---
+                                raw   residual   change
+  median enrichment            1.73       1.61    -0.11
+  median localization          0.19       0.13    -0.06
+  peak within 1 residue        3          3       +0   of 16
+  residual beats raw in 3 of 16 (19%)
+  Wilcoxon p = 0.011 (residual worse)
+
+  A residual that localizes no better than the raw profile means there is no
+  mutation-specific component hiding under the generic one. leave-site-out is
+  the unbiased comparison; leave-one-out is shown only to size the bias.

@@ -1,0 +1,65 @@
+
+wrote profile_reproducibility.csv
+wrote profile_reproducibility_similarity.csv
+
+=== consistency with all_profiles.csv ===
+  BARNASE_1A2P     max |difference| 0.00e+00
+  CSPB_1CSP        max |difference| 0.00e+00
+  GB1_1PGA         max |difference| 0.00e+00
+  RNT1_1RN1        max |difference| 0.00e+00
+  T4L_2LZM         max |difference| 0.00e+00
+  worst 0.00e+00 -- the archive reproduces the analysed profiles
+
+=== do two variants of one protein share profile structure? ===
+  mean pairwise Spearman between Delta q profiles
+  protein           shared ref  expected  disjoint ref  wt floor
+  BARNASE_1A2P           0.314     0.167         0.251     0.229
+  CSPB_1CSP              0.278     0.167         0.240     0.288
+  GB1_1PGA               0.106     0.167         0.055     0.309
+  RNT1_1RN1              0.228     0.167         0.132     0.244
+  T4L_2LZM               0.167     0.167         0.136     0.198
+  mean                   0.219     0.167         0.163     0.254
+
+  shared ref    as the earlier analysis computed it, inflated by the common
+                wild-type reference
+  expected      what that inflation alone produces for independent profiles
+  disjoint ref  no shared reference, so the expectation under independence is 0
+  wt floor      repeats of one sequence, but with a SHARED reference, so it sits
+                at its own artefact and must NOT be compared with the column
+                before it
+
+  matched comparison, single distinct repeat as each reference
+  protein                   mutant-mutant            wt-wt floor   excess
+  BARNASE_1A2P       +0.221 +-0.127 n=66     +0.000 +-0.098 n=10     +0.221
+  CSPB_1CSP          +0.213 +-0.308 n=66     -0.000 +-0.135 n=10     +0.213
+  GB1_1PGA           +0.051 +-0.376 n=66     +0.000 +-0.171 n=10     +0.051
+  RNT1_1RN1          +0.113 +-0.229 n=66     -0.000 +-0.114 n=10     +0.113
+  T4L_2LZM           +0.124 +-0.233 n=66     -0.000 +-0.048 n=10     +0.124
+  mean               +0.145                   -0.000                   +0.145
+  (+- is the spread across pairs, not a standard error; a floor whose mean is
+  zero WITH a real spread is the predicted result, a floor with zero spread
+  would mean the calculation collapsed)
+
+  Both sides carry identical reference noise and both expect 0 under
+  independence, so this is the comparison to quote. Excess above the floor is
+  profile structure that different mutations of one protein genuinely share.
+
+  response magnitude, sd of Delta q
+  BARNASE_1A2P     wild type 0.0034   mutant 0.0074   ratio 2.17x
+  CSPB_1CSP        wild type 0.0046   mutant 0.0150   ratio 3.23x
+  GB1_1PGA         wild type 0.0064   mutant 0.0420   ratio 6.54x
+  RNT1_1RN1        wild type 0.0050   mutant 0.0137   ratio 2.73x
+  T4L_2LZM         wild type 0.0021   mutant 0.0106   ratio 5.09x
+
+=== is the site enrichment above the noise floor? ===
+  observed, 60 mutants      median 1.48x  IQR 0.85-2.14x
+  wild-type null, 300 draws  median 0.92x  IQR 0.66-1.19x
+  Mann-Whitney, observed > null: p = 0.0000
+  mutants above the null's 95th percentile (2.51x): 11 of 60 (18%), against 5% expected by chance
+
+  per protein
+    BARNASE_1A2P     observed 1.36x   null 0.77x   ratio 1.76x
+    CSPB_1CSP        observed 1.51x   null 0.99x   ratio 1.52x
+    GB1_1PGA         observed 1.04x   null 0.90x   ratio 1.15x
+    RNT1_1RN1        observed 1.67x   null 1.01x   ratio 1.65x
+    T4L_2LZM         observed 3.71x   null 0.81x   ratio 4.57x

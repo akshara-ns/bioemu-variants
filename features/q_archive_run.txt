@@ -1,0 +1,62 @@
+=== own_msa ===
+BARNASE_1A2P: 17 ensembles, n=1000, 33s
+CSPB_1CSP: 17 ensembles, n=1000, 6s
+GB1_1PGA: 17 ensembles, n=1000, 5s
+RNT1_1RN1: 17 ensembles, n=1000, 11s
+T4L_2LZM: 17 ensembles, n=1000, 47s
+
+wrote q_archive_own_msa.csv: 85 ensembles (25 wild-type), 8483 rows
+=== wtreuse ===
+BARNASE_1A2P: 17 ensembles, n=1000, 15s
+CSPB_1CSP: 17 ensembles, n=1000, 6s
+GB1_1PGA: 17 ensembles, n=1000, 5s
+RNT1_1RN1: 17 ensembles, n=1000, 11s
+T4L_2LZM: 17 ensembles, n=1000, 24s
+
+wrote q_archive_wtreuse.csv: 85 ensembles (25 wild-type), 8483 rows
+=== amp3 ===
+BARNASE_1A2P: 17 ensembles, n=1000, 12s
+CSPB_1CSP: 17 ensembles, n=1000, 5s
+GB1_1PGA: 17 ensembles, n=1000, 5s
+RNT1_1RN1: 17 ensembles, n=1000, 10s
+T4L_2LZM: 17 ensembles, n=1000, 22s
+
+wrote q_archive_amp3.csv: 85 ensembles (25 wild-type), 8483 rows
+=== amp10 ===
+BARNASE_1A2P: 17 ensembles, n=1000, 11s
+CSPB_1CSP: 17 ensembles, n=1000, 5s
+GB1_1PGA: 17 ensembles, n=1000, 4s
+RNT1_1RN1: 17 ensembles, n=1000, 10s
+T4L_2LZM: 17 ensembles, n=1000, 23s
+
+wrote q_archive_amp10.csv: 85 ensembles (25 wild-type), 8483 rows
+=== ampwt3 ===
+BARNASE_1A2P: 17 ensembles, n=1000, 11s
+CSPB_1CSP: 17 ensembles, n=1000, 5s
+GB1_1PGA: 17 ensembles, n=1000, 4s
+RNT1_1RN1: 17 ensembles, n=1000, 11s
+T4L_2LZM: 17 ensembles, n=1000, 23s
+
+wrote q_archive_ampwt3.csv: 85 ensembles (25 wild-type), 8483 rows
+=== pilot ===
+BARNASE_1A2P: BARNASE_1A2P: nothing loaded from /ocean/projects/cis260266p/nadayanu/bioemu/ensembles_pilot
+CSPB_1CSP: CSPB_1CSP: nothing loaded from /ocean/projects/cis260266p/nadayanu/bioemu/ensembles_pilot
+GB1_1PGA: GB1_1PGA: nothing loaded from /ocean/projects/cis260266p/nadayanu/bioemu/ensembles_pilot
+RNT1_1RN1: RNT1_1RN1: nothing loaded from /ocean/projects/cis260266p/nadayanu/bioemu/ensembles_pilot
+T4L_2LZM: 2 ensembles, n=300, 6s
+
+wrote q_archive_pilot.csv: 2 ensembles (2 wild-type), 328 rows
+
+12 skipped:
+  T4L_2LZM_S117V: no ensemble directory
+  T4L_2LZM_S44I: no ensemble directory
+  T4L_2LZM_V131L: no ensemble directory
+  T4L_2LZM_R119A: no ensemble directory
+  T4L_2LZM_Q105A: no ensemble directory
+  T4L_2LZM_I3M: no ensemble directory
+  T4L_2LZM_M6A: no ensemble directory
+  T4L_2LZM_M106A: no ensemble directory
+  T4L_2LZM_I3P: no ensemble directory
+  T4L_2LZM_R96N: no ensemble directory
+  T4L_2LZM_T157F: no ensemble directory
+  T4L_2LZM_L66P: no ensemble directory

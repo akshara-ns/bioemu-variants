@@ -1,0 +1,7 @@
+BARNASE_1A2P: 12/12 variants, 108 residues, n=1000, 69s
+CSPB_1CSP: 12/12 variants, 67 residues, n=1000, 7s
+GB1_1PGA: 12/12 variants, 56 residues, n=1000, 5s
+RNT1_1RN1: 12/12 variants, 104 residues, n=1000, 13s
+T4L_2LZM: 12/12 variants, 164 residues, n=1000, 96s
+
+wrote all_profiles.csv: 60 variants, 5988 rows
