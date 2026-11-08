@@ -165,16 +165,27 @@ def tiles(length: int, k: int) -> Segmentation:
     return Segmentation(f"tile-{k}", spans, "contiguous, equal width")
 
 
+_DSSP_CACHE: dict = {}
+
+
 def dssp_segmentation(variant_row, pdb_dir: str) -> Segmentation:
-    """Secondary-structure elements, the definition the feature actually uses."""
+    """
+    Secondary-structure elements, the definition the feature actually uses.
+
+    Cached per (pdb, offset): running this over all 60 variants would otherwise
+    re-run DSSP once per variant for five distinct structures.
+    """
     from run_tracka import gap_safe_segments
     from static_baseline import fetch_pdb, residue_table
 
     offset = int(variant_row["pos_struct"]) - int(variant_row["pos"])
-    res_df = residue_table(fetch_pdb(str(variant_row["pdb"]), pdb_dir))
-    # gap_safe_segments returns 0-based half-open (name, lo, hi) in chain index
-    spans = [(name, lo + 1, hi) for name, lo, hi in gap_safe_segments(res_df, offset)]
-    return Segmentation("dssp", spans, "as used by worst_segment")
+    key = (str(variant_row["pdb"]), offset)
+    if key not in _DSSP_CACHE:
+        res_df = residue_table(fetch_pdb(key[0], pdb_dir))
+        # gap_safe_segments gives 0-based half-open (name, lo, hi) chain indices
+        _DSSP_CACHE[key] = [(name, lo + 1, hi)
+                            for name, lo, hi in gap_safe_segments(res_df, offset)]
+    return Segmentation("dssp", list(_DSSP_CACHE[key]), "as used by worst_segment")
 
 
 def score_segments(dq: np.ndarray, seg: Segmentation, how: str) -> pd.DataFrame:
@@ -204,6 +215,11 @@ def selection_row(dq, site, seg: Segmentation, how: str) -> dict:
         "segmentation": seg.name,
         "scoring": how,
         "n_segments": len(sc),
+        # how many segments contain the site at all, which is what a rule that
+        # picked a segment at random would hit. Without it a hit rate cannot be
+        # read: 20% is chance on a 5-element protein and three times chance on
+        # a 13-element one.
+        "n_site_segments": len(hit),
         "selected": best["label"],
         "selected_span": f"{int(best.lo)}-{int(best.hi)}",
         "contains_site": bool(len(hit) and site_rank == 1),
@@ -311,6 +327,80 @@ def print_report(summary: dict, sel: pd.DataFrame) -> None:
     by_scoring = sel.groupby("scoring").contains_site.mean()
     for how, frac in by_scoring.items():
         print(f"    {how:<9} {frac:.0%}")
+
+
+_BRIEF_HEADER_DONE = False
+
+
+def print_brief_row(summary: dict, sel: pd.DataFrame) -> None:
+    global _BRIEF_HEADER_DONE
+    if not _BRIEF_HEADER_DONE:
+        print(f"{'variant':<22} {'L':>4} {'site':>5} {'peak':>5} {'enr':>6} "
+              f"{'p':>6} {'verdict':<13} {'hit mean':>8} {'hit ext':>8}")
+        _BRIEF_HEADER_DONE = True
+    by = sel.groupby("scoring").contains_site.mean() if len(sel) else {}
+    print(f"{summary['variant_id']:<22} {summary['length']:>4} "
+          f"{summary['site']:>5} {summary['peak_offset']:>+5d} "
+          f"{summary['enrichment']:>6.1f} {summary['localization_p']:>6.3f} "
+          f"{summary['verdict']:<13} "
+          f"{by.get('mean', float('nan')):>7.0%} "
+          f"{by.get('extremum', float('nan')):>7.0%}")
+
+
+def print_aggregate(summaries: list, sel: pd.DataFrame) -> None:
+    """
+    The question the two case studies could not answer: is the domain-scale
+    response general, or particular to those two variants?
+    """
+    df = pd.DataFrame([{k: v for k, v in s.items() if k != "bins"}
+                       for s in summaries])
+    n = len(df)
+    print(f"\n=== all {n} variants ===")
+
+    print("\nlocalization verdicts")
+    for verdict in ("local", "intermediate", "distributed"):
+        k = int((df.verdict == verdict).sum())
+        print(f"  {verdict:<13} {k:>3}  ({k / n:.0%})")
+    sig = int((df.localization_p < LOCAL_P).sum())
+    print(f"  concentrated at the site beyond chance (p < {LOCAL_P}): "
+          f"{sig} of {n} ({sig / n:.0%})")
+
+    print("\nenrichment within 5 residues")
+    q = df.enrichment.quantile([0.25, 0.5, 0.75])
+    print(f"  median {df.enrichment.median():.2f}x, "
+          f"IQR {q[0.25]:.2f}-{q[0.75]:.2f}x, "
+          f"range {df.enrichment.min():.2f}-{df.enrichment.max():.2f}x")
+
+    on_site = int((df.peak_offset.abs() <= 1).sum())
+    print(f"\nresponse peak within 1 residue of the site: "
+          f"{on_site} of {n} ({on_site / n:.0%})")
+
+    # Against chance, not against zero. A rule picking a segment at random hits
+    # the site with probability n_site_segments / n_segments, which differs by
+    # protein and by segmentation, so the raw hit rate means nothing alone.
+    sel = sel.copy()
+    sel["chance"] = sel.n_site_segments / sel.n_segments
+
+    print("\nworst_segment selects the site-containing segment")
+    print(f"  {'scoring':<10} {'observed':>9} {'chance':>8} {'lift':>7}")
+    for how, g in sel.groupby("scoring"):
+        obs, ch = g.contains_site.mean(), g.chance.mean()
+        print(f"  {how:<10} {obs:>8.0%} {ch:>8.0%} {obs / ch:>6.2f}x")
+    d = sel[sel.segmentation == "dssp"]
+    if len(d):
+        print("  DSSP elements only, the definition the feature uses:")
+        for how, g in d.groupby("scoring"):
+            obs, ch = g.contains_site.mean(), g.chance.mean()
+            print(f"    {how:<8} {obs:>8.0%} ({int(g.contains_site.sum())} of "
+                  f"{len(g)}) {ch:>7.0%} {obs / ch:>6.2f}x")
+
+    print("\nper protein")
+    df = df.copy()
+    df["protein"] = df.variant_id.str.rsplit("_", n=1).str[0]
+    for protein, g in df.groupby("protein"):
+        print(f"  {protein:<16} n={len(g):>2}  "
+              f"median enrichment {g.enrichment.median():4.1f}x  "
+              f"local {int((g.verdict == 'local').sum())}/{len(g)}")
 
 
 # ------------------------------------------------------------------ self-test
@@ -425,6 +515,9 @@ def main() -> int:
                     help="variant table, for the site position and DSSP segmentation")
     ap.add_argument("--pdb-dir", default="pdb")
     ap.add_argument("--out", default=None, help="directory for the two CSVs")
+    ap.add_argument("--brief", action="store_true",
+                    help="one line per variant plus aggregates, for running "
+                         "over all 60 rather than the two case studies")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
 
@@ -468,7 +561,10 @@ def main() -> int:
             continue
 
         summary, sel = analyse(vid, dq, site, row, args.pdb_dir)
-        print_report(summary, sel)
+        if args.brief:
+            print_brief_row(summary, sel)
+        else:
+            print_report(summary, sel)
         summaries.append(summary)
         sel.insert(0, "variant_id", vid)
         selections.append(sel)
@@ -476,6 +572,9 @@ def main() -> int:
     if not summaries:
         print("nothing analysed", file=sys.stderr)
         return 1
+
+    if args.brief:
+        print_aggregate(summaries, pd.concat(selections, ignore_index=True))
 
     if args.out:
         os.makedirs(args.out, exist_ok=True)
